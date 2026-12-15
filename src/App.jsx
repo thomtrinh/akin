@@ -3,7 +3,8 @@ import SearchBar from './components/SearchBar.jsx';
 import SubjectPanel from './components/SubjectPanel.jsx';
 import CompCard from './components/CompCard.jsx';
 import DistanceFilter from './components/DistanceFilter.jsx';
-import { getComparables, getProperty, isLive } from './data/provider.js';
+import Landing from './components/Landing.jsx';
+import { getComparables, getProperty } from './data/provider.js';
 import { median, pricePerSqft } from './lib/format.js';
 import { mostSimilarId } from './lib/similarity.js';
 import { areaDemographics } from './lib/areaDemographics.js';
@@ -49,13 +50,13 @@ function urlFor({ id, distance, sort }) {
     if (sort !== DEFAULT_SORT) q.set('sort', sort);
   }
   const s = q.toString();
-  return `/${s ? `?${s}` : ''}${window.location.hash}`;
+  return `/${s ? `?${s}` : ''}`;
 }
 
 /** Shows `view` in the address bar; `push` adds a history entry (changing property), otherwise it replaces. */
 function writeUrl(view, push = false) {
   const next = urlFor(view);
-  if (next === window.location.pathname + window.location.search + window.location.hash) return;
+  if (next === window.location.pathname + window.location.search) return;
   window.history[push ? 'pushState' : 'replaceState'](null, '', next);
 }
 
@@ -145,26 +146,7 @@ export default function App() {
 
   const toggleSelected = useCallback((id) => setSelectedId((cur) => (cur === id ? null : id)), []);
 
-  if (!subjectId) {
-    return (
-      <main className="landing">
-        <div className="landing__inner">
-          <p className="wordmark"><img src="/brand/akin-logo.png" alt="Akin" width="136" height="44" /></p>
-          <h1>Which property are you <em>pricing</em>?</h1>
-          <p className="landing__lede">See what the neighbors sold for.</p>
-          <SearchBar onSelect={openProperty} autoFocus />
-          {isLive ? (
-            <p className="landing__hint">Type a street address. If it isn’t suggested, type the full address with city and state, then pick “Look up this exact address”.</p>
-          ) : (
-            <p className="landing__hint">
-              Sample data for now. Try <button type="button" className="linklike" onClick={() => openProperty('p01', '4512 J St')}>4512 J St</button> or{' '}
-              <button type="button" className="linklike" onClick={() => openProperty('p18', '2018 47th St')}>2018 47th St</button>.
-            </p>
-          )}
-        </div>
-      </main>
-    );
-  }
+  if (!subjectId) return <Landing onOpen={openProperty} />;
 
   return (
     <div className="app">
