@@ -1,0 +1,129 @@
+# Akin: handoff for a new session
+
+Start here. Read this file, then `README.md`. Everything described is on `main` (last landing
+commit `356a77a`) unless noted.
+
+## 1. Where things stand
+
+| Area | Status |
+|---|---|
+| Landing page | Done and live on `main`. Suburb street animation, see section 4. |
+| Results page | Works on sample data. Area metrics row: Avg. price / sq ft works; Match quality and Market value show "Coming soon". |
+| Live data | **In progress.** The designated broker has signed in to **Bridge** from the NABOR member portal. The SWFLA MLS data feed has not been requested yet. See section 5. |
+| Tab title | `Akin` (final for now). |
+
+## 2. Working rules (from the user)
+
+- **Commits:** author and committer are `thomtrinh <37763330+thomtrinh@users.noreply.github.com>`.
+  **No `Co-Authored-By`, `Claude-Session` or other AI trailers**, anywhere, on any branch. The
+  history was rewritten once to remove them; don't reintroduce them.
+- **Branches:** work on a branch (e.g. `claude/landing-runner`); push to `main` only when the user
+  says so. No pull requests unless asked.
+- **No model names** in commits, code or docs.
+- **Reply style ("ADHD mode")**, until the user says "stop adhd mode" or "normal mode": lead with
+  the next action; numbered steps for multi-step work; end with one concrete next action that takes
+  under 2 minutes; restate where things stand; concrete time estimates; show wins plainly; no
+  preamble, recap or closing pleasantries; matter-of-fact about errors.
+- **Propose before implementing** when the user asks for options (names, titles, designs).
+- **Privacy:** never put the user's personal details in requests to outside services.
+
+## 3. Project basics
+
+- React 18 + Vite 5 front end; Cloudflare Pages + Pages Functions API (`functions/api/*`,
+  shared code in `server/data.js`). Deploys from `main` automatically.
+- `functions/_middleware.js`: the whole site sits behind one shared password (to be replaced by
+  real sign-in later).
+- `src/data/provider.js` is the only data entry point for components.
+  `VITE_DATA_SOURCE=sample` (current, set in `.env.production`) uses `src/data/sampleProperties.js`;
+  `live` calls `/api/*`, which today is wired to RentCast (key not set, not in use).
+- Run locally: `npm install`, then `npx vite` (port 5173).
+
+## 4. Landing page (what the user chose, so don't undo it)
+
+Files: `src/components/LandingSuburb.jsx` (component), `suburbArt.jsx` (all drawing, camera,
+`frame(t)`), `suburbWorker.js` + `workerShim.js` (paints the moving layer off the main thread),
+`svgCanvas.js` (draws SVG-style JSX onto a canvas), `sceneMath.js` (helpers), CSS in
+`src/landing-scenes.css`.
+
+- **How it renders:** static backdrop is an SVG drawn once; the moving street is painted onto a
+  canvas by a worker (`transferControlToOffscreen`), with a fallback to painting on the page if the
+  worker fails; price tags have their own small canvas so the sky-corner mask never dims them.
+  Main thread ~0.5 ms/frame, 60 fps.
+- **Camera:** looks down the street from above, "shift lens" projection (`proj` in `suburbArt.jsx`)
+  so walls stay upright. Moves at `SPEED = 8.5` m/s.
+- **Look the user approved:** suburban street with curbs, sidewalks, driveways, forest-green smooth
+  lawn (no stripes), white picket fences along the sidewalk and lot lines, mailboxes pointing at
+  the street with red flags, sunset-orange sun that sets behind the horizon, sky = page background
+  with only the top corners fading.
+- **Houses:** 8, traditional gable roofs (main block and garage, ridge along the street), only
+  oak-colored wood and darker stains (`WOOD` table: oak → espresso). No light/beige woods, no
+  house shadows, no fade as houses approach (they fade in only far away).
+- **Scan:** a red line sweeps each house top to bottom, then a price tag pops in: Akin red
+  (`#d42a3c`), price only, centred above the roof ridge, held inside the picture.
+- **Removed on request:** the runner and the laser (too video-game-like).
+- **Size:** `.scene--stack` is `min(80%, 700px)`; tags are scaled (`TAG_SIZE`) to keep their
+  on-screen size. **Hidden on phones** (≤700 px): `useIsPhone()` in `Landing.jsx` doesn't mount it.
+- **Headline:** "See how homes / *akin* to yours / are priced." ("akin" in red); subheading
+  "Competitive pricing for agents, brokers, and realtors."
+- Old prototype scenes (radar, side, iso, neon, runner-*, blend-*) stay in the code by the user's
+  choice; reachable only by URL hash.
+- Preview artifact (built from the branch): https://claude.ai/artifact/9PRiLiQMCK1E4cc8VsrSMT
+
+## 5. Live data: the plan and the next steps
+
+**Decision:** use the MLS feed as the single API for everything (photos, prices, beds/baths,
+listings, sold data). A free nationwide API doesn't exist; county records and paid vendors were
+considered and set aside for now.
+
+**Facts found so far:**
+- The user's market is Naples, FL. The board is **NABOR**; the MLS behind it is **SWFLA MLS**
+  (Southwest Florida MLS).
+- SWFLA MLS data is licensed through **Bridge Interactive** (RESO Web API). The NABOR portal has
+  a BRIDGE tile; only the office's **designated broker** can sign in first (an agent's login gets
+  "Your broker must sign in before we can create your account").
+- The broker has now signed in to Bridge.
+- Florida discloses sale prices, so sold data isn't restricted by state law.
+- Fees are not confirmed. Vendor sites quote about $15–25/month for basic IDX; the back-office
+  license may cost more.
+
+**Next steps (in order):**
+1. **Broker, in Bridge:** request the **SWFLA MLS** dataset, feed type **Broker Back Office** (not
+   IDX), with **Media (photos)** included. Purpose: internal pricing and comps tool for the
+   brokerage's agents.
+2. **Broker:** before accepting, note the fees, and whether the feed may be **queried live** or
+   must be **replicated** into our own database. The broker accepts the agreement; the user must
+   not accept it for them.
+3. **Wait for MLS approval** (days to weeks).
+4. **Broker:** create an API application in Bridge to get the **server token**. It must reach the
+   app as a server-side secret (Cloudflare Pages secret), never pasted into chat or committed.
+5. **Build the provider** (about 1–2 days): add a Bridge/RESO source in `server/data.js` next to
+   RentCast, mapping RESO fields to the app's property format (`toProperty`):
+   - Endpoint shape (confirm the dataset id in Bridge):
+     `https://api.bridgedataoutput.com/api/v2/OData/<dataset>/Property` with the server token.
+   - Subject: `Property` filtered by address. Comps: `StandardStatus eq 'Closed'`, `CloseDate`
+     in the last 12 months, inside a lat/long box trimmed to the radius. Active listings:
+     `StandardStatus eq 'Active'`. Photos: `Media`.
+   - Useful RESO fields: `ListingKey`, `UnparsedAddress`, `ClosePrice`, `ListPrice`, `CloseDate`,
+     `LivingArea`, `BedroomsTotal`, `BathroomsTotalInteger`, `YearBuilt`, `LotSizeSquareFeet`,
+     `Latitude`, `Longitude`, `StandardStatus`.
+   - Then set `VITE_DATA_SOURCE=live` for production.
+6. If the license requires replication, add a nightly sync job and a database (Cloudflare D1)
+   first.
+
+**Later (noted in README "Planned"):** let each user link their own MLS account so comps come from
+their local MLS. Needs per-user accounts and a database. Not started.
+
+**Set aside, with reasons:**
+- Signing in to Akin with MLS credentials: MLSs don't share logins with outside apps; dropped for
+  now.
+- Collier County Property Appraiser bulk files: free, and the terms allow automated downloads, but
+  it's one county, no photos or listings, and commercial use wasn't confirmed.
+- Nationwide vendors (RentCast, ATTOM, Regrid, Cotality): paid. The user wants one free source;
+  RentCast's free tier (50 requests/month, no photos) is the only free fallback.
+
+## 6. Environment notes
+
+- The cloud sessions couldn't reach `collierappraiser.com`, Google Drive or `floridarevenue.com`;
+  a session on the user's PC has normal network access.
+- If you rebuild the preview artifact: `npx vite build --base=./`, then change `"/brand/` to
+  `"./brand/` in the built JS and `index.html`.
