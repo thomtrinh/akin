@@ -19,10 +19,15 @@ const HY = CY - F * Math.tan(PITCH); // the horizon's height in the picture
 const SKY_SHIFT = HY - 178; // the sky art is drawn for a horizon at 178
 const depth = (y, z) => z * CP - (y - CAM_H) * SP;
 const CURB_H = 0.18; // everything beyond the road sits on top of the kerb
+/**
+ * Like an architectural photo taken with a shift lens: the camera looks down at the street, but
+ * walls stay upright instead of leaning out toward the edges. A point is placed above the spot on
+ * the ground beneath it, raised by its height at that distance.
+ */
 const proj = (x, y, z) => {
   if (Math.abs(x) > 3.6001) y += CURB_H;
-  const dy = y - CAM_H, zc = z * CP - dy * SP, yc = dy * CP + z * SP;
-  return [CX + (x * F) / zc, CY - (yc * F) / zc];
+  const zc = z * CP + CAM_H * SP, yc = -CAM_H * CP + z * SP; // the ground point below
+  return [CX + (x * F) / zc, CY - (yc * F) / zc - (y * F * CP) / zc];
 };
 const pt = (q) => { const [x, y] = proj(...q); return `${x.toFixed(1)},${y.toFixed(1)}`; };
 const poly = (...pts) => pts.map(pt).join(' ');
@@ -279,7 +284,7 @@ function House({ h, Z, scanP }) {
   const zMid = Z + D / 2;
   const [mainFill, mainLine] = WOOD[st.main], [garFill, garLine] = WOOD[st.garage];
   const ew = Math.max(0.5, (0.035 * F) / Z), cap = Math.max(1.2, (0.12 * F) / Z);
-  const fog = clamp((SPAN + 2 - Z) / 8, 0, 1) * clamp((Z - 3.4) / 1.6, 0, 1);
+  const fog = clamp((SPAN + 2 - Z) / 8, 0, 1); // fades in far away; stays solid as it passes
   const frame = st.frame;
   const doorU0 = GL + 0.6, doorU1 = GL + 1.6;
   const shrubs = [];
@@ -452,7 +457,9 @@ export function frame(t) {
     const p = (SCAN_FAR - Z) / SCAN_LEN;
     const scale = TAG_SIZE * pop(clamp(p, 0, 1), 0.72, 0.2) * clamp((Z - 8) / 2.5, 0, 1);
     if (scale <= 0.01) return null;
-    let [tx, ty] = proj(h.side * (HOUSE_X + 1.2), h.st.H + 0.9, Z + GL);
+    // centred over the roof ridge, a little above it
+    const { RIDGE } = faces(h, Z);
+    let [tx, ty] = proj(h.side * (HOUSE_X + W / 2), RIDGE + 0.7, Z + (GL + D) / 2);
     tx = clamp(tx, 80, 720); ty = clamp(ty, 62, 400);
     return (
       <g key={h.i} transform={`translate(${tx.toFixed(1)} ${ty.toFixed(1)})`}>
