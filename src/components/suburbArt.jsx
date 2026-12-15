@@ -29,7 +29,7 @@ const poly = (...pts) => pts.map(pt).join(' ');
 /** One path made of many straight segments: far cheaper to draw than one element per line. */
 const segs = (list) => list.map(([a, b]) => `M${pt(a)}L${pt(b)}`).join('');
 
-const SPEED = 11; // metres per second
+const SPEED = 8.5; // metres per second: an easy glide
 const GAP = 7; // metres between one house and the next (they alternate sides, so 14 m along each side)
 const SPAN = 8 * GAP; // the street repeats after this many metres
 const SCAN_FAR = 30, SCAN_LEN = 9; // a house is scanned while it is this far ahead (metres)
