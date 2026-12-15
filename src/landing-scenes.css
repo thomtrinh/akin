@@ -34,3 +34,8 @@
   -webkit-mask-image: linear-gradient(to right, transparent, #000 16%), linear-gradient(to bottom, transparent, #000 10%, #000 80%, transparent);
   mask-image: linear-gradient(to right, transparent, #000 16%), linear-gradient(to bottom, transparent, #000 10%, #000 80%, transparent);
   -webkit-mask-composite: source-in; mask-composite: intersect; }
+
+/* The suburb scene has no card: no shadow, outline or fill, so nothing marks where it starts. */
+.scene--stack { background: none; box-shadow: none; }
+/* Each layer gets its own GPU layer, so the still background is drawn once and never repainted. */
+.scene--stack > svg { will-change: transform; transform: translateZ(0); }

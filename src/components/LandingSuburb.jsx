@@ -49,7 +49,7 @@ const C = {
   sky: ['#f3eee9', '#f6f2ed', '#fbf8f4'], // the landing page's own background, so the sky has no edge
   sun: ['#ffe680', '#ffb627', '#ff8c1a'], sunGlow: '#ffc247',
   hills: '#ebe4dc', hillsLine: '#ddd3c8', city: '#e8e1d9',
-  lawn: '#2f6b35', lawn2: '#29612f', haze: '#f3eee9',
+  lawn: '#2f6b35', lawn2: '#29612f', haze: '#f5f1ed',
   road: '#2b2628', dash: '#f6f3f0', curb: '#ece7e0', walk: '#e7e1d8', joint: '#cfc7bb', drive: '#ddd6cc',
   ink: '#2b2628', glass: '#f6d6a6', beam: '#d42a3c', tag: '#2e6b55',
   shrub: ['#1d4a24', '#245a2b', '#18401f'], planter: '#d8d0c4', gravel: '#a59f97',
@@ -95,22 +95,26 @@ const Backdrop = memo(function Backdrop() {
         <linearGradient id="sb-sun" x1="0" y1="0" x2="0" y2="1">{C.sun.map((c, i) => <stop key={i} offset={i / 2} stopColor={c} />)}</linearGradient>
         <radialGradient id="sb-glow"><stop offset="0.4" stopColor={C.sunGlow} stopOpacity="0.55" /><stop offset="1" stopColor={C.sunGlow} stopOpacity="0" /></radialGradient>
         <linearGradient id="sb-lawn" gradientUnits="userSpaceOnUse" x1="0" y1={HY} x2="0" y2="460">
-          <stop offset="0" stopColor={C.haze} /><stop offset="0.1" stopColor="#7d9e76" /><stop offset="0.35" stopColor={C.lawn} /><stop offset="1" stopColor="#285f2e" />
+          <stop offset="0" stopColor={C.lawn} stopOpacity="0" /><stop offset="0.1" stopColor="#7d9e76" /><stop offset="0.35" stopColor={C.lawn} /><stop offset="1" stopColor="#285f2e" />
         </linearGradient>
         {/* a fine, faint grain so the lawn reads as cut grass rather than flat paint */}
         <filter id="sb-grain" x="0" y="0" width="100%" height="100%">
           <feTurbulence type="fractalNoise" baseFrequency="0.8 1.7" numOctaves="2" seed="7" />
           <feColorMatrix values="0 0 0 0 0.06  0 0 0 0 0.2  0 0 0 0 0.08  2.6 0 0 0 -1.05" />
         </filter>
+        <linearGradient id="sb-sides-g" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#fff" stopOpacity="0" /><stop offset="0.18" stopColor="#fff" /><stop offset="0.82" stopColor="#fff" /><stop offset="1" stopColor="#fff" stopOpacity="0" />
+        </linearGradient>
+        <mask id="sb-sides" maskUnits="userSpaceOnUse" x="0" y="-200" width="800" height="660"><rect y="-200" width="800" height="660" fill="url(#sb-sides-g)" /></mask>
         <mask id="sb-stripes">
           <rect width="800" height="460" fill="#fff" />
           {[0, 1, 2, 3, 4, 5, 6].map((i) => <rect key={i} y={140 + i * 11} width="800" height={0.6 + ((i * 11) / 77) * 7} fill="#000" />)}
         </mask>
       </defs>
-      <rect width="800" height="460" fill="url(#sb-sky)" />
-      <g transform={`translate(0 ${SKY_SHIFT.toFixed(1)})`}>
+      {/* No sky of its own: the page shows through, so the picture has no top or side edge. */}
+      <g transform={`translate(0 ${SKY_SHIFT.toFixed(1)})`} mask="url(#sb-sides)">
         <circle cx="400" cy="150" r="70" fill="url(#sb-sun)" mask="url(#sb-stripes)" />
-        <circle cx="400" cy="150" r="140" fill="url(#sb-glow)" />
+        <ellipse cx="400" cy="150" rx="150" ry={(150 + SKY_SHIFT - 2).toFixed(1)} fill="url(#sb-glow)" />{/* kept inside the picture so the glow is never cut flat */}
         <path d="M0 178 L70 150 L130 166 L210 128 L290 168 L350 160 L400 172 L450 158 L520 134 L600 166 L690 140 L760 160 L800 152 V180 H0 Z" fill={C.hills} stroke={C.hillsLine} strokeWidth="1.5" />
         {SKYLINE.map((b, i) => <rect key={i} x={b.x} y={178 - b.h} width={b.w} height={b.h} fill={C.city} />)}
       </g>
