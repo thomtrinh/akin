@@ -19,30 +19,44 @@ export default function SuburbChase({ runner = 'sil' }) {
   useEffect(() => {
     const tags = tagsRef.current;
     // made here rather than in JSX: a canvas handed to a worker can't be taken back, so each run of
-    // this effect gets a fresh one
-    const main = document.createElement('canvas');
-    main.setAttribute('role', 'img');
-    main.setAttribute('aria-label', 'Seen from behind, a realtor runs down a suburban street and scans each house for its sold price');
-    tags.before(main);
+    // this effect (and a fallback after a failed worker) gets a fresh one
+    const newCanvas = () => {
+      const c = document.createElement('canvas');
+      c.setAttribute('role', 'img');
+      c.setAttribute('aria-label', 'Seen from behind, a realtor runs down a suburban street and scans each house for its sold price');
+      tags.before(c);
+      return c;
+    };
+    let main = newCanvas();
     const tagsCtx = tags.getContext('2d');
     const paintTags = createPainter();
     const font = getComputedStyle(document.documentElement).getPropertyValue('--font').trim() || 'sans-serif';
 
-    let worker = null, mainCtx = null, paintMain = null, busy = false, pending = null;
+    let worker = null, mainCtx = null, paintMain = null, busy = false, pending = null, answered = false, watchdog = 0;
+    const paintHere = () => {
+      if (worker) { worker.terminate(); worker = null; main.remove(); main = newCanvas(); }
+      mainCtx = main.getContext('2d'); paintMain = createPainter();
+      fit();
+    };
     if (main.transferControlToOffscreen && typeof Worker !== 'undefined') {
       try {
         worker = new Worker(new URL('./suburbWorker.js', import.meta.url), { type: 'module' });
         const off = main.transferControlToOffscreen();
         worker.postMessage({ canvas: off, runner }, [off]);
         worker.onmessage = () => {
-          busy = false;
+          answered = true; busy = false;
           if (pending !== null) { const t = pending; pending = null; send(t); }
         };
+        // a page that blocks workers would leave the street blank: paint it here instead
+        worker.onerror = () => paintHere();
       } catch { worker = null; }
     }
-    if (!worker) { mainCtx = main.getContext('2d'); paintMain = createPainter(); }
     // a slow worker gets the newest time, never a queue of old frames
-    const send = (t) => { if (busy) { pending = t; return; } busy = true; worker.postMessage({ t }); };
+    const send = (t) => {
+      if (!answered && !watchdog) watchdog = setTimeout(() => { if (!answered) paintHere(); }, 1500);
+      if (busy) { pending = t; return; }
+      busy = true; worker.postMessage({ t });
+    };
 
     const fit = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -54,7 +68,7 @@ export default function SuburbChase({ runner = 'sil' }) {
     };
     const ro = new ResizeObserver(fit);
     ro.observe(tags);
-    fit();
+    if (worker) fit(); else paintHere();
 
     let id;
     const t0 = performance.now();
@@ -66,7 +80,7 @@ export default function SuburbChase({ runner = 'sil' }) {
       id = requestAnimationFrame(tick);
     };
     id = requestAnimationFrame(tick);
-    return () => { cancelAnimationFrame(id); ro.disconnect(); if (worker) worker.terminate(); main.remove(); };
+    return () => { cancelAnimationFrame(id); ro.disconnect(); clearTimeout(watchdog); if (worker) worker.terminate(); main.remove(); };
   }, [runner]);
   return (
     <div className="scene scene--stack">
