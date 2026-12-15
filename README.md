@@ -30,6 +30,18 @@ find them all with `git grep "PIN(area-demographics)"`.
 
 The layout and wording of this row are still being iterated on.
 
+## Planned
+
+**Link your MLS account.** Let each user connect their own MLS account to Akin, so comps come from
+their local MLS feed instead of one shared source. This needs:
+
+- per-user accounts, plus a database to store each user's MLS link and access token
+  (Cloudflare D1 fits the current stack);
+- an MLS data license and API access (RESO Web API) for each MLS supported;
+- a provider in `server/data.js` that reads from the user's linked MLS.
+
+Not started. Live data from a single MLS feed comes first.
+
 ## Code map
 
 - `src/data/provider.js`: the only data entry point for components (sample or live).
