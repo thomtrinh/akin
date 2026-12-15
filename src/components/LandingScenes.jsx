@@ -10,18 +10,18 @@ import '../landing-scenes.css';
  * PIN(live-data): the prices are sample sales.
  */
 
-const SOLD = sampleProperties.filter((p) => p.status === 'sold');
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const ease = (p) => 1 - (1 - p) ** 3;
+export const SOLD = sampleProperties.filter((p) => p.status === 'sold');
+export const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+export const ease = (p) => 1 - (1 - p) ** 3;
 /** 0 → 1 → 0 bump centred on `at`, `w` wide. */
-const bump = (p, at, w) => clamp(1 - Math.abs(p - at) / w, 0, 1);
+export const bump = (p, at, w) => clamp(1 - Math.abs(p - at) / w, 0, 1);
 /** Pops 0 → 1 with a small overshoot, starting at `from`. */
-const pop = (p, from, len = 0.18) => {
+export const pop = (p, from, len = 0.18) => {
   const q = clamp((p - from) / len, 0, 1);
   return q === 0 ? 0 : 1 + Math.sin(q * Math.PI) * 0.18 * (1 - q) + (ease(q) - 1);
 };
 
-function useClock() {
+export function useClock() {
   const [t, setT] = useState(0);
   useEffect(() => {
     let id;
@@ -107,14 +107,14 @@ function Realtor({ t, running, prop, reach = -100 }) {
 }
 
 /** Seen from behind, feet at (0, 0). `scan` is -1 or 1 (raise the left or right arm) or 0. */
-function RealtorBack({ t, scan }) {
+export function RealtorBack({ t, scan, suit = SUIT, suitD = SUIT_D, hair = HAIR, pants = PANTS }) {
   const ph = t * 2.7 * 2 * Math.PI;
   const s = Math.sin(ph);
   const bob = -Math.abs(Math.cos(ph)) * 6;
   const lift = (v) => Math.max(0, v) * 14;
   const Leg = ({ x, l }) => (
     <g>
-      <rect x={x - 5.5} y={-56} width="11" height={50 - l} rx="5" fill={PANTS} />
+      <rect x={x - 5.5} y={-56} width="11" height={50 - l} rx="5" fill={pants} />
       <ellipse cx={x} cy={-5 - l} rx="6.5" ry={l > 4 ? 4.5 : 3.5} fill={l > 4 ? '#cfc6bd' : SHOE} />
     </g>
   );
@@ -123,7 +123,7 @@ function RealtorBack({ t, scan }) {
     const a = raised ? -side * 150 : side * (6 + 16 * s * side);
     return (
       <g transform={`rotate(${a} ${side * 17} -88)`}>
-        <line x1={side * 17} y1="-88" x2={side * 18} y2="-62" stroke={SUIT_D} strokeWidth="8.5" strokeLinecap="round" />
+        <line x1={side * 17} y1="-88" x2={side * 18} y2="-62" stroke={suitD} strokeWidth="8.5" strokeLinecap="round" />
         <circle cx={side * 18} cy="-58" r="4.5" fill={SKIN} />
         {raised && (
           <g transform={`translate(${side * 18} -58) rotate(${-a})`}>
@@ -140,14 +140,14 @@ function RealtorBack({ t, scan }) {
       <Leg x={7} l={lift(-s)} />
       <Arm side={-1} />
       <Arm side={1} />
-      <path d="M-17 -93 Q0 -98 17 -93 L14 -50 Q0 -46 -14 -50 Z" fill={SUIT} />
-      <path d="M0 -62 V-50" stroke={SUIT_D} strokeWidth="1.5" />
+      <path d="M-17 -93 Q0 -98 17 -93 L14 -50 Q0 -46 -14 -50 Z" fill={suit} />
+      <path d="M0 -62 V-50" stroke={suitD} strokeWidth="1.5" />
       <rect x="-4" y="-100" width="8" height="8" fill={SKIN} />
       <circle cx="-12.5" cy="-104" r="3.5" fill={SKIN} />
       <circle cx="12.5" cy="-104" r="3.5" fill={SKIN} />
-      <circle cy="-106" r="12.5" fill={HAIR} />
-      <circle cy="-119" r="7" fill={HAIR} />
-      <rect x="-4" y="-114" width="8" height="3" rx="1.5" fill={SUIT} />
+      <circle cy="-106" r="12.5" fill={hair} />
+      <circle cy="-119" r="7" fill={hair} />
+      <rect x="-4" y="-114" width="8" height="3" rx="1.5" fill={suitD} />
     </g>
   );
 }
@@ -301,11 +301,11 @@ export function SideScene() {
 /* =====================================================================================
  * B. Chase cam: behind her as she runs down the middle of the street, scanning each house.
  * ===================================================================================== */
-const F = 340, HZ = 178, CX = 400, CAMH = 2.4;
-const proj = (x, y, z) => [CX + (x * F) / z, HZ + ((CAMH - y) * F) / z];
-const poly = (...pts) => pts.map((q) => proj(...q).map((n) => n.toFixed(1)).join(',')).join(' ');
-const SPAN = 40, SPEED = 5.2;
-const CHASE_HOUSES = Array.from({ length: 8 }, (_, i) => ({ i, zw: 4 + i * 5, side: i % 2 ? 1 : -1 }));
+export const F = 340, HZ = 178, CX = 400, CAMH = 2.4;
+export const proj = (x, y, z) => [CX + (x * F) / z, HZ + ((CAMH - y) * F) / z];
+export const poly = (...pts) => pts.map((q) => proj(...q).map((n) => n.toFixed(1)).join(',')).join(' ');
+export const SPAN = 40, SPEED = 5.2;
+export const CHASE_HOUSES = Array.from({ length: 8 }, (_, i) => ({ i, zw: 4 + i * 5, side: i % 2 ? 1 : -1 }));
 
 function ChaseHouse({ h, Z, scanP }) {
   const c = HOUSE_COLORS[h.i % 4];

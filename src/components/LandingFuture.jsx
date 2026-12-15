@@ -1,0 +1,244 @@
+import { CHASE_HOUSES, F, SOLD, SPAN, RealtorBack, bump, clamp, poly, pop, proj, useClock } from './LandingScenes.jsx';
+import { moneyShort } from '../lib/format.js';
+
+/*
+ * Sci-fi takes on the chase scene (behind the realtor, running down the street, scanning houses).
+ * Preview at /#neon, /#holo and /#cyber. One scene, three themes.
+ * PIN(live-data): the prices and figures are sample sales.
+ */
+
+const THEMES = {
+  /** Synthwave night: magenta and cyan neon, a striped sunset, a glowing grid. */
+  neon: {
+    sky: ['#0b0221', '#2a0845', '#7a1a6b'], stars: true,
+    sun: { stops: ['#ffd319', '#ff2975', '#8c1eff'], stripes: true, r: 92 },
+    hills: { fill: '#14052e', stroke: '#ff2bd6' },
+    ground: '#0d0221', grid: '#ff2bd6', gridOpacity: 0.55,
+    road: '#07010f', edge: '#00f0ff', dash: '#00f0ff',
+    house: { wall: '#170a33', side: '#1e0c42', roof: '#10062a', stroke: ['#00f0ff', '#ff2bd6'], window: '#ffd319', glow: 2.2 },
+    lamp: '#00f0ff',
+    tag: { fill: 'rgba(0, 240, 255, 0.16)', stroke: '#00f0ff', text: '#e9fdff' },
+    beam: '#00f0ff', flash: '#00f0ff',
+    you: { suit: '#ff2975', suitD: '#c4125a', hair: '#1a0b2e', pants: '#2a1458', rim: '#00f0ff' },
+  },
+  /** Bright future day: vivid sky, glassy white homes, holographic tags. */
+  holo: {
+    sky: ['#00b4ff', '#7b5cff', '#ff7ac8'], stars: false,
+    sun: { stops: ['#ffffff', '#fff2a8', '#ffb3e0'], stripes: false, r: 70, halo: true },
+    hills: { fill: 'rgba(255, 255, 255, 0.28)', stroke: 'rgba(255, 255, 255, 0.85)' },
+    ground: '#e8f6ff', grid: '#38c6ff', gridOpacity: 0.45,
+    road: '#1d2147', edge: '#5ee7ff', dash: '#ff7ac8',
+    house: { wall: '#ffffff', side: '#dcefff', roof: '#2b2f6b', stroke: ['#38c6ff', '#9b7bff'], window: '#7ef9ff', glow: 1.4 },
+    lamp: '#ff7ac8',
+    tag: { fill: 'rgba(123, 92, 255, 0.82)', stroke: '#c9b8ff', text: '#ffffff' },
+    beam: '#ff7ac8', flash: '#7ef9ff',
+    you: { suit: '#ff3d6e', suitD: '#c81e4d', hair: '#2a1a3e', pants: '#26296b', rim: '#ffffff' },
+  },
+  /** Cyber HUD: black, Akin red lasers, targeting brackets and data readouts. */
+  cyber: {
+    sky: ['#040406', '#12050a', '#3d0a17'], stars: true,
+    sun: { ring: true, stops: ['#ff2d55', '#ff2d55', '#ff2d55'], r: 84 },
+    hills: { fill: '#0a0508', stroke: '#ff2d55' },
+    ground: '#060609', grid: '#ff2d55', gridOpacity: 0.4,
+    road: '#0b0b10', edge: '#ff2d55', dash: '#ffffff',
+    house: { wall: '#0f0f15', side: '#15151d', roof: '#09090d', stroke: ['#ff2d55', '#ff2d55'], window: '#ff8aa3', glow: 1.8 },
+    lamp: '#ff2d55',
+    tag: { fill: '#ff2d55', stroke: '#ff9db1', text: '#ffffff' },
+    beam: '#ff2d55', flash: '#ff2d55', hud: true, laser: true,
+    you: { suit: '#ff2d55', suitD: '#b3132f', hair: '#16090d', pants: '#1c1c26', rim: '#ff9db1' },
+  },
+};
+
+const rnd = (n) => ((Math.sin(n * 91.345) * 47453.5453) % 1 + 1) % 1;
+const STARS = Array.from({ length: 60 }, (_, i) => ({ x: rnd(i) * 800, y: rnd(i + 300) * 150, r: 0.6 + rnd(i + 600) * 1.4 }));
+
+function HoloTag({ price, scale, th, extra }) {
+  if (scale <= 0.01) return null;
+  const text = `Sold ${moneyShort(price)}`;
+  const w = text.length * 7.8 + 24;
+  return (
+    <g transform={`scale(${scale.toFixed(3)})`} filter={`url(#glow-${th.key})`}>
+      <rect x={-w / 2} y="-36" width={w} height="27" rx={th.hud ? 3 : 13.5} fill={th.tag.fill} stroke={th.tag.stroke} strokeWidth="1.5" />
+      <path d="M-6 -9 L0 -1 L6 -9" fill="none" stroke={th.tag.stroke} strokeWidth="1.5" />
+      <text y="-18" textAnchor="middle" fill={th.tag.text} style={{ font: '700 13.5px var(--font)' }}>{text}</text>
+      {extra && extra.map((line, i) => (
+        <text key={i} y={-60 + i * 13} textAnchor="middle" fill={th.tag.stroke} style={{ font: '600 10.5px ui-monospace, Menlo, monospace', letterSpacing: '0.06em' }}>{line}</text>
+      ))}
+    </g>
+  );
+}
+
+function House({ h, Z, scanP, th, t }) {
+  const c = th.house;
+  const stroke = c.stroke[h.i % 2];
+  const s = h.side, X = s * 6.4, W = 7.5, D = 5.5, H = 3.3, R = 2.3;
+  const fog = clamp((SPAN - Z) / 12, 0, 1);
+  const tagScale = clamp(11 / Z, 0.4, 1) * pop(clamp((22 - Z) / 8, 0, 1), 0.55, 0.2) * clamp((Z - 9) / 3, 0, 1);
+  const [tx, ty] = proj(X + (s * W) / 2, H + R + 0.6, Z);
+  const front = [[X, 0, Z], [X + s * W, 0, Z], [X + s * W, H, Z], [X + (s * W) / 2, H + R, Z], [X, H, Z]];
+  const lz = Z - 1.6;
+  const [lx, ly] = proj(s * 4.6, 3, lz);
+  const [bx, by] = proj(s * 4.6, 0, lz);
+  const flicker = 0.75 + 0.25 * Math.sin(t * 9 + h.i * 3);
+  const sw = (1.4 * F) / Z / 22;
+  const sold = SOLD[h.i % 4];
+  const scanning = scanP > 0 && scanP < 1;
+  // The laser: a line sweeping down the facade while it is scanned.
+  const pts = front.map((q) => proj(...q));
+  const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const ly2 = y0 + (y1 - y0) * clamp((scanP - 0.15) / 0.5, 0, 1);
+  return (
+    <g opacity={fog}>
+      {lz > 1.6 && (
+        <g>
+          <line x1={bx} y1={by} x2={lx} y2={ly} stroke="#3a3550" strokeWidth={(0.12 * F) / lz} />
+          <circle cx={lx} cy={ly} r={(0.28 * F) / lz} fill={th.lamp} opacity={flicker} filter={`url(#glow-${th.key})`} />
+          <ellipse cx={bx} cy={by} rx={(1.4 * F) / lz} ry={(0.35 * F) / lz} fill={th.lamp} opacity={0.18 * flicker} />
+        </g>
+      )}
+      <g stroke={stroke} strokeWidth={sw} strokeLinejoin="round" filter={`url(#glow-${th.key})`}>
+        <polygon points={poly([X, 0, Z], [X, 0, Z + D], [X, H, Z + D], [X, H, Z])} fill={c.side} />
+        <polygon points={poly([X, H, Z], [X, H, Z + D], [X + (s * W) / 2, H + R, Z + D], [X + (s * W) / 2, H + R, Z])} fill={c.roof} />
+        <polygon points={poly(...front)} fill={c.wall} />
+      </g>
+      <g fill={c.window} opacity={0.9} filter={`url(#glow-${th.key})`}>
+        <polygon points={poly([X, 1.1, Z + 0.8], [X, 1.1, Z + 2], [X, 2.3, Z + 2], [X, 2.3, Z + 0.8])} />
+        <polygon points={poly([X + s * W * 0.2, 1.1, Z], [X + s * W * 0.42, 1.1, Z], [X + s * W * 0.42, 2.3, Z], [X + s * W * 0.2, 2.3, Z])} />
+        <polygon points={poly([X + s * W * 0.58, 1.1, Z], [X + s * W * 0.8, 1.1, Z], [X + s * W * 0.8, 2.3, Z], [X + s * W * 0.58, 2.3, Z])} />
+      </g>
+      <polygon points={poly([X, 0, Z + 3.1], [X, 0, Z + 4.1], [X, 2.1, Z + 4.1], [X, 2.1, Z + 3.1])} fill={stroke} opacity="0.55" />
+      {scanning && (
+        <g>
+          <polygon points={poly(...front)} fill={th.flash} opacity={bump(scanP, 0.6, 0.14) * 0.6} />
+          {th.laser && scanP > 0.15 && scanP < 0.66 && (
+            <line x1={x0 - 6} x2={x1 + 6} y1={ly2} y2={ly2} stroke={th.beam} strokeWidth="2.5" filter={`url(#glow-${th.key})`} />
+          )}
+          {th.hud && (
+            <g fill="none" stroke={th.beam} strokeWidth="2" opacity={clamp(scanP * 5, 0, 1)}>
+              {[[x0, y0, 1, 1], [x1, y0, -1, 1], [x1, y1, -1, -1], [x0, y1, 1, -1]].map(([x, y, dx, dy], i) => (
+                <path key={i} d={`M${x - dx * 6} ${y + dy * 14} V${y - dy * 6} H${x + dx * 14}`} />
+              ))}
+            </g>
+          )}
+        </g>
+      )}
+      <g transform={`translate(${tx.toFixed(1)} ${ty.toFixed(1)})`}>
+        <HoloTag
+          price={sold.price} scale={tagScale} th={th}
+          extra={th.hud ? [`MATCH ${97 - (h.i % 4) * 3}%`, `$/SQFT ${Math.round(sold.price / sold.sqft)}`] : null}
+        />
+      </g>
+    </g>
+  );
+}
+
+function FutureChase({ theme }) {
+  const t = useClock();
+  const th = { ...THEMES[theme], key: theme };
+  const cz = (t * 5.6) % SPAN;
+  const houses = CHASE_HOUSES.map((h) => ({ h, Z: ((((h.zw - cz - 2) % SPAN) + SPAN) % SPAN) + 2 })).sort((a, b) => b.Z - a.Z);
+  const scanning = houses.find(({ Z }) => Z > 14 && Z < 22);
+  const scanP = scanning ? (22 - scanning.Z) / 8 : 0;
+  const beamTo = scanning && proj(scanning.h.side * 10.15, 2.4, scanning.Z);
+  const phoneAt = scanning && [400 + scanning.h.side * 50, 300];
+  const g = (n) => `${n}-${theme}`;
+  const sun = th.sun;
+  return (
+    <div className="scene">
+      <svg viewBox="0 0 800 460" role="img" aria-label="Seen from behind, a realtor runs down a glowing street and scans each house">
+        <defs>
+          <linearGradient id={g('sky')} x1="0" y1="0" x2="0" y2="1">
+            {th.sky.map((c, i) => <stop key={i} offset={i / (th.sky.length - 1)} stopColor={c} />)}
+          </linearGradient>
+          <linearGradient id={g('sun')} x1="0" y1="0" x2="0" y2="1">
+            {sun.stops.map((c, i) => <stop key={i} offset={i / 2} stopColor={c} />)}
+          </linearGradient>
+          <mask id={g('stripes')}>
+            <rect width="800" height="460" fill="#fff" />
+            {sun.stripes && [0, 1, 2, 3, 4, 5].map((i) => <rect key={i} y={140 + i * 8 + i * i * 0.6} width="800" height={1.5 + i * 1.2} fill="#000" />)}
+          </mask>
+          <filter id={`glow-${theme}`} x="-40%" y="-40%" width="180%" height="180%">
+            <feGaussianBlur stdDeviation={th.house.glow} result="b" />
+            <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+          </filter>
+          <filter id={g('rim')} x="-50%" y="-50%" width="200%" height="200%">
+            <feMorphology in="SourceAlpha" operator="dilate" radius="1.2" result="d" />
+            <feFlood floodColor={th.you.rim} result="f" />
+            <feComposite in="f" in2="d" operator="in" result="o" />
+            <feGaussianBlur in="o" stdDeviation="2.5" result="bl" />
+            <feMerge><feMergeNode in="bl" /><feMergeNode in="o" /><feMergeNode in="SourceGraphic" /></feMerge>
+          </filter>
+          <radialGradient id="phone-glow"><stop offset="0" stopColor={th.beam} stopOpacity="0.9" /><stop offset="1" stopColor={th.beam} stopOpacity="0" /></radialGradient>
+          <linearGradient id={g('beam')} x1="0" y1="1" x2="1" y2="0"><stop offset="0" stopColor={th.beam} stopOpacity="0.85" /><stop offset="1" stopColor={th.beam} stopOpacity="0.05" /></linearGradient>
+          <radialGradient id={g('halo')}><stop offset="0.5" stopColor="#fff" stopOpacity="0.6" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></radialGradient>
+        </defs>
+        <rect width="800" height="460" fill={`url(#${g('sky')})`} />
+        {th.stars && STARS.map((s, i) => <circle key={i} cx={s.x} cy={s.y} r={s.r} fill="#fff" opacity={0.35 + 0.35 * Math.sin(t * 2 + i)} />)}
+        {sun.halo && <circle cx="400" cy="150" r="150" fill={`url(#${g('halo')})`} />}
+        {sun.ring ? (
+          <g filter={`url(#glow-${theme})`} fill="none" stroke={sun.stops[0]}>
+            <circle cx="400" cy="150" r={sun.r} strokeWidth="3" />
+            <circle cx="400" cy="150" r={sun.r - 14} strokeWidth="1" opacity="0.5" strokeDasharray="4 8" transform={`rotate(${t * 20} 400 150)`} />
+          </g>
+        ) : (
+          <circle cx="400" cy="150" r={sun.r} fill={`url(#${g('sun')})`} mask={`url(#${g('stripes')})`} />
+        )}
+        <path
+          d="M0 178 L70 150 L130 166 L210 128 L290 168 L350 160 L400 172 L450 158 L520 134 L600 166 L690 140 L760 160 L800 152 V180 H0 Z"
+          fill={th.hills.fill} stroke={th.hills.stroke} strokeWidth="1.5" filter={`url(#glow-${theme})`}
+        />
+        <rect y="178" width="800" height="282" fill={th.ground} />
+        <g stroke={th.grid} strokeWidth="1.2" opacity={th.gridOpacity}>
+          {Array.from({ length: 22 }, (_, m) => {
+            const z = m * 2.5 + 1.3 - (cz % 2.5);
+            if (z < 1.3) return null;
+            const [, y] = proj(0, 0, z);
+            return <line key={`h${m}`} x1="0" x2="800" y1={y} y2={y} opacity={clamp(1.2 - z / 50, 0, 1)} />;
+          })}
+          {Array.from({ length: 26 }, (_, n) => {
+            const x = (n - 13) * 3.2;
+            const [ax, ay] = proj(x, 0, 1.3), [bx, by] = proj(x, 0, 120);
+            return <line key={`v${n}`} x1={ax} y1={ay} x2={bx} y2={by} />;
+          })}
+        </g>
+        <polygon points={poly([-3.6, 0, 1.2], [3.6, 0, 1.2], [3.6, 0, 200], [-3.6, 0, 200])} fill={th.road} />
+        <g stroke={th.edge} strokeWidth="3" filter={`url(#glow-${theme})`}>
+          {[-3.6, 3.6].map((x) => {
+            const [ax, ay] = proj(x, 0, 1.2), [bx, by] = proj(x, 0, 200);
+            return <line key={x} x1={ax} y1={ay} x2={bx} y2={by} />;
+          })}
+        </g>
+        {Array.from({ length: 12 }, (_, m) => {
+          const z = m * 4 + 1.5 - (cz % 4);
+          if (z < 1.3) return null;
+          return <polygon key={m} points={poly([-0.1, 0, z], [0.1, 0, z], [0.1, 0, z + 1.8], [-0.1, 0, z + 1.8])} fill={th.dash} opacity="0.9" />;
+        })}
+        {houses.map(({ h, Z }) => (
+          <House key={h.i} h={h} Z={Z} th={th} t={t} scanP={scanning && scanning.h === h ? scanP : 0} />
+        ))}
+        {scanning && scanP > 0.12 && scanP < 0.75 && (
+          <polygon
+            points={`${phoneAt[0]},${phoneAt[1]} ${beamTo[0]},${beamTo[1] - 40} ${beamTo[0]},${beamTo[1] + 50}`}
+            fill={`url(#${g('beam')})`} opacity={bump(scanP, 0.45, 0.32)}
+          />
+        )}
+        {th.hud && (
+          <g style={{ font: '600 11px ui-monospace, Menlo, monospace', letterSpacing: '0.12em' }} fill="#ff9db1">
+            <text x="22" y="420">AKIN · COMPS SCAN</text>
+            <text x="22" y="436" opacity="0.7">RADIUS 1.0 MI · {String(Math.floor(t * 1.1) % 1000).padStart(3, '0')} HOMES CHECKED</text>
+            <circle cx="12" cy="416" r="4" fill="#ff2d55" opacity={0.5 + 0.5 * Math.sin(t * 6)} />
+          </g>
+        )}
+        <ellipse cx="400" cy="452" rx="36" ry="7" fill={th.you.rim} opacity="0.25" />
+        <g transform="translate(400 450) scale(1.45)" filter={`url(#${g('rim')})`}>
+          <RealtorBack t={t} scan={scanning && scanP > 0.1 && scanP < 0.8 ? scanning.h.side : 0} {...th.you} />
+        </g>
+      </svg>
+    </div>
+  );
+}
+
+export const NeonChase = () => <FutureChase theme="neon" />;
+export const HoloChase = () => <FutureChase theme="holo" />;
+export const CyberChase = () => <FutureChase theme="cyber" />;

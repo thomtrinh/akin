@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import SearchBar from './SearchBar.jsx';
 import { ChaseScene, IsoScene, SideScene } from './LandingScenes.jsx';
+import { CyberChase, HoloChase, NeonChase } from './LandingFuture.jsx';
 import { isLive } from '../data/provider.js';
 import { sampleProperties } from '../data/sampleProperties.js';
 import { moneyShort } from '../lib/format.js';
@@ -130,8 +131,9 @@ function Radar() {
 }
 
 /** The landing page: the pitch and search, beside a radar that finds sales around your home. */
-// Scene prototypes under review: /#side, /#chase, /#iso. Anything else shows the radar.
-const SCENES = { side: SideScene, chase: ChaseScene, iso: IsoScene };
+// Scene prototypes under review: /#side, /#chase, /#iso, and sci-fi chase takes /#neon, /#holo, /#cyber.
+// Anything else shows the radar.
+const SCENES = { side: SideScene, chase: ChaseScene, iso: IsoScene, neon: NeonChase, holo: HoloChase, cyber: CyberChase };
 
 function BlocksLanding({ onOpen, hash }) {
   const Scene = SCENES[hash] ?? Radar;
