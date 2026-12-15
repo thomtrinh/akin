@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import SearchBar from './SearchBar.jsx';
+import { ChaseScene, IsoScene, SideScene } from './LandingScenes.jsx';
 import { isLive } from '../data/provider.js';
 import { sampleProperties } from '../data/sampleProperties.js';
 import { moneyShort } from '../lib/format.js';
@@ -129,7 +130,11 @@ function Radar() {
 }
 
 /** The landing page: the pitch and search, beside a radar that finds sales around your home. */
-function BlocksLanding({ onOpen }) {
+// Scene prototypes under review: /#side, /#chase, /#iso. Anything else shows the radar.
+const SCENES = { side: SideScene, chase: ChaseScene, iso: IsoScene };
+
+function BlocksLanding({ onOpen, hash }) {
+  const Scene = SCENES[hash] ?? Radar;
   return (
     <main className="landing">
       <section className="landing__pitch">
@@ -139,7 +144,7 @@ function BlocksLanding({ onOpen }) {
         <Hint onOpen={onOpen} />
       </section>
       <section className="landing__scene" aria-hidden="true">
-        <Radar />
+        <Scene />
       </section>
     </main>
   );
@@ -174,5 +179,5 @@ export default function Landing({ onOpen }) {
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
-  return hash === 'red' ? <RedLanding onOpen={onOpen} /> : <BlocksLanding onOpen={onOpen} />;
+  return hash === 'red' ? <RedLanding onOpen={onOpen} /> : <BlocksLanding onOpen={onOpen} hash={hash} />;
 }

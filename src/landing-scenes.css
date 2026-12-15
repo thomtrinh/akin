@@ -1,0 +1,10 @@
+/* Landing scene prototypes (LandingScenes.jsx): an illustrated, looping card beside the search. */
+.scene { width: min(100%, 760px); border-radius: 28px; overflow: hidden; background: #fff8f1; box-shadow: 0 40px 80px -40px rgba(80, 20, 30, 0.35), 0 0 0 1px rgba(29, 26, 28, 0.06); }
+.scene svg { display: block; width: 100%; height: auto; aspect-ratio: 800 / 460; }
+.scene-tag rect, .scene-tag path { fill: var(--sold); }
+.scene-tag text { fill: #fff; font: 700 13px var(--font); }
+.scene-sign { fill: #fff; font: 800 15px var(--font); letter-spacing: 0.06em; }
+.scene-measure line { stroke: var(--brand); stroke-width: 3; stroke-linecap: round; }
+.scene-measure text { fill: var(--brand-ink); font: 700 15px var(--font); }
+.scene-bubble rect, .scene-bubble path { fill: #fff; filter: drop-shadow(0 6px 14px rgba(29, 26, 28, 0.18)); }
+.scene-bubble text { fill: var(--ink); font: 600 13px var(--font); }
