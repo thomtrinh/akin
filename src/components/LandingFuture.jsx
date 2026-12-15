@@ -32,13 +32,13 @@ const THEMES = {
     hills: { fill: '#f1dcd5', stroke: '#e6b3ac' },
     ground: '#f3eee9', grid: '#d42a3c', gridOpacity: 0.16,
     road: '#2b2628', edge: '#d42a3c', dash: '#f6f3f0',
-    house: { wall: '#fffdfa', side: '#ece2d9', roof: '#3a3335', stroke: ['#d42a3c', '#3a3335'], window: '#ffcf8a', glow: 0.7 },
+    house: { wall: '#fffdfa', side: '#ece2d9', roof: '#3a3335', stroke: ['#d42a3c', '#3a3335'], window: '#ffcf8a', glow: 0.7 }, materials: true,
     lamp: '#d42a3c',
     tag: { fill: '#2e6b55', stroke: '#2e6b55', text: '#ffffff' },
     beam: '#d42a3c', flash: '#ffffff',
     you: { suit: '#d42a3c', suitD: '#a51d2e', hair: '#3a2418', pants: '#2c2f45', rim: '#ffffff', sole: '#d42a3c', skin: '#e0a27c', glow: '#ffd2cc' },
     palms: true, skyline: true, streaks: true, sparkle: true, scrollStripes: true,
-    palm: { rim: '#3a3335', trunk: '#6b5a4c', frond: '#3f8a68' }, city: { fill: '#e8d3cb', win: '#ffffff', win2: '#d42a3c' },
+    palm: { rim: '#4a3c32', trunk: '#8b6a4e', frond: '#5f8a5a' }, city: { fill: '#e8d3cb', win: '#ffffff', win2: '#d42a3c' },
     streak: '#d42a3c', horizon: '#d42a3c', sunGlow: '#ff7a6b', sparkleColor: '#d42a3c',
   },
   /** Synthwave night: magenta and cyan neon, a striped sunset, a glowing grid. */
@@ -143,10 +143,143 @@ function HoloTag({ price, scale, th, extra }) {
   );
 }
 
+/* ---------- Houses built from wood, stone and plaster in neutral tones (the brand theme) ---------- */
+const MATS = {
+  oak: { kind: 'wood', fill: '#c9a77c', line: '#a88a63' },
+  walnut: { kind: 'wood', fill: '#8b6a4e', line: '#6d523c' },
+  cedar: { kind: 'wood', fill: '#b28462', line: '#8f674b' },
+  ash: { kind: 'wood', fill: '#e6dfd3', line: '#cbc2b3' },
+  lime: { kind: 'stone', fill: '#dcd4c7', line: '#bdb3a4' },
+  grey: { kind: 'stone', fill: '#aaa49c', line: '#8a847c' },
+  sand: { kind: 'stone', fill: '#cfb897', line: '#b09a79' },
+  plaster: { kind: 'plain', fill: '#efe9e0', line: '#d8d0c4' },
+};
+const STYLES = [
+  { type: 'gable', wall: 'oak', base: 'grey', roof: '#4b4745', H: 3.2, R: 2.2 },
+  { type: 'flat', wall: 'plaster', accent: 'walnut', roof: '#3a3536', H: 3.4 },
+  { type: 'gable', wall: 'lime', roof: '#5c4b3f', H: 3, R: 2.6, chimney: 'grey' },
+  { type: 'gable', wall: 'cedar', base: 'sand', roof: '#3a3536', H: 3.5, R: 1.9 },
+  { type: 'flat', wall: 'grey', accent: 'oak', roof: '#4b4745', H: 3 },
+  { type: 'gable', wall: 'ash', base: 'lime', roof: '#6b625b', H: 3.3, R: 2.4 },
+  { type: 'gable', wall: 'walnut', roof: '#4b4745', H: 3.1, R: 2, chimney: 'sand' },
+  { type: 'flat', wall: 'sand', accent: 'cedar', roof: '#3a3536', H: 3.6 },
+];
+export const houseShape = (i) => {
+  const st = STYLES[i % STYLES.length];
+  return { H: st.H, R: st.type === 'flat' ? 0.35 : st.R };
+};
+
+/**
+ * Texture for one flat face. `at(u, y)` gives the world point `u` along the face and `y` up it;
+ * `width(y)` how wide the face is at that height (for gables). Wood gets plank lines, stone courses
+ * with staggered joints, plaster nothing.
+ */
+function Texture({ at, U, y0, y1, width = () => [0, U], mat, z }) {
+  const m = MATS[mat];
+  if (m.kind === 'plain') return null;
+  const sw = Math.max(0.4, (0.035 * F) / z);
+  const out = [];
+  const step = m.kind === 'wood' ? 0.26 : 0.36;
+  for (let y = y0 + step, k = 0; y < y1 - 0.05; y += step, k++) {
+    const [a, b] = width(y);
+    if (b - a < 0.2) continue;
+    out.push(<line key={`h${k}`} x1={proj(...at(a, y))[0]} y1={proj(...at(a, y))[1]} x2={proj(...at(b, y))[0]} y2={proj(...at(b, y))[1]} />);
+    if (m.kind === 'stone') {
+      for (let u = a + (k % 2 ? 0.35 : 0.7); u < b - 0.1; u += 0.7) {
+        const p = proj(...at(u, y)), q = proj(...at(u, Math.min(y + step, y1)));
+        out.push(<line key={`v${k}-${u.toFixed(2)}`} x1={p[0]} y1={p[1]} x2={q[0]} y2={q[1]} />);
+      }
+    }
+  }
+  return <g stroke={m.line} strokeWidth={sw}>{out}</g>;
+}
+
+/** A window on a face: dark frame, warm glass, a mullion. */
+function Pane({ at, u0, u1, v0, v1, z, glass = '#ffd9a3' }) {
+  const q = (u, v) => proj(...at(u, v));
+  const ring = (a, b, c, d) => [q(a, c), q(b, c), q(b, d), q(a, d)].map((p) => p.map((n) => n.toFixed(1)).join(',')).join(' ');
+  const i = 0.09;
+  const [mx0, my0] = q((u0 + u1) / 2, v0 + i), [mx1, my1] = q((u0 + u1) / 2, v1 - i);
+  return (
+    <g>
+      <polygon points={ring(u0, u1, v0, v1)} fill="#3a3536" />
+      <polygon points={ring(u0 + i, u1 - i, v0 + i, v1 - i)} fill={glass} />
+      <line x1={mx0} y1={my0} x2={mx1} y2={my1} stroke="#3a3536" strokeWidth={Math.max(0.6, (0.06 * F) / z)} />
+    </g>
+  );
+}
+
+function MaterialBody({ h, X, s, W, D, Z }) {
+  const st = STYLES[h.i % STYLES.length];
+  const { H, R } = houseShape(h.i);
+  const wall = MATS[st.wall], base = st.base && MATS[st.base], accent = st.accent && MATS[st.accent];
+  const BH = base ? 0.95 : 0;
+  const front = (u, y) => [X + s * u, y, Z];
+  const side = (u, y) => [X, y, Z + u];
+  const gable = st.type === 'gable';
+  const frontPts = gable
+    ? [[X, 0, Z], [X + s * W, 0, Z], [X + s * W, H, Z], [X + (s * W) / 2, H + R, Z], [X, H, Z]]
+    : [[X, 0, Z], [X + s * W, 0, Z], [X + s * W, H + R, Z], [X, H + R, Z]];
+  const gableWidth = (y) => (y <= H ? [0, W] : [(W / 2) * ((y - H) / R), W - (W / 2) * ((y - H) / R)]);
+  const edge = '#3a3536';
+  const ew = Math.max(0.5, (0.04 * F) / Z);
+  return (
+    <g strokeLinejoin="round">
+      <polygon points={poly([X - s * 0.9, 0, Z - 1.2], [X + s * (W + 1.5), 0, Z - 1.2], [X + s * (W + 1.5), 0, Z + D + 1.2], [X - s * 0.9, 0, Z + D + 1.2])} fill="#dfe0cc" />
+      <polygon points={poly([X - s * 0.9, 0, Z + 2.3], [X, 0, Z + 2.3], [X, 0, Z + 3.2], [X - s * 0.9, 0, Z + 3.2])} fill="#e9e2d6" />
+      {/* road-facing side */}
+      <polygon points={poly(side(0, 0), side(D, 0), side(D, gable ? H : H + R), side(0, gable ? H : H + R))} fill={wall.fill} stroke={edge} strokeWidth={ew} />
+      <Texture at={side} U={D} y0={BH} y1={gable ? H : H + R} mat={st.wall} z={Z + D / 2} />
+      {base && <polygon points={poly(side(0, 0), side(D, 0), side(D, BH), side(0, BH))} fill={base.fill} />}
+      {base && <Texture at={side} U={D} y0={0} y1={BH} mat={st.base} z={Z + D / 2} />}
+      {accent && <polygon points={poly(side(D * 0.55, 0), side(D, 0), side(D, H + R), side(D * 0.55, H + R))} fill={accent.fill} />}
+      {accent && <Texture at={(u, y) => side(D * 0.55 + u, y)} U={D * 0.45} y0={0} y1={H + R} mat={st.accent} z={Z + D / 2} />}
+      <polygon points={poly(side(0, 0), side(D, 0), side(D, gable ? H : H + R), side(0, gable ? H : H + R))} fill="#000" opacity="0.07" />
+      <Pane at={side} u0={0.7} u1={1.9} v0={1.1} v1={2.3} z={Z + 1.3} />
+      <Pane at={side} u0={2.3} u1={3.2} v0={0} v1={2.2} z={Z + 2.7} glass="#6b523d" />
+      {/* roof */}
+      {gable ? (
+        <g>
+          <polygon points={poly([X, H, Z], [X, H, Z + D], [X + (s * W) / 2, H + R, Z + D], [X + (s * W) / 2, H + R, Z])} fill={st.roof} stroke={edge} strokeWidth={ew} />
+          {[0.25, 0.5, 0.75].map((k) => (
+            <polyline key={k} points={poly([X + (s * W * k) / 2, H + R * k, Z], [X + (s * W * k) / 2, H + R * k, Z + D])} fill="none" stroke="#000" strokeOpacity="0.18" strokeWidth={ew} />
+          ))}
+        </g>
+      ) : (
+        <polygon points={poly([X, H + R, Z], [X, H + R, Z + D], [X + s * W, H + R, Z + D], [X + s * W, H + R, Z])} fill={st.roof} stroke={edge} strokeWidth={ew} />
+      )}
+      {st.chimney && (() => {
+        const cx = X + s * W * 0.7, cz = Z + D * 0.55, top = H + R * 0.6 + 1.1;
+        return <polygon points={poly([cx, H + R * 0.4, cz], [cx + s * 0.7, H + R * 0.4, cz], [cx + s * 0.7, top, cz], [cx, top, cz])} fill={MATS[st.chimney].fill} stroke={edge} strokeWidth={ew} />;
+      })()}
+      {/* front face */}
+      <polygon points={poly(...frontPts)} fill={wall.fill} stroke={edge} strokeWidth={ew} />
+      <Texture at={front} U={W} y0={BH} y1={gable ? H + R : H + R} width={gable ? gableWidth : undefined} mat={st.wall} z={Z} />
+      {base && <polygon points={poly(front(0, 0), front(W, 0), front(W, BH), front(0, BH))} fill={base.fill} stroke={edge} strokeWidth={ew} />}
+      {base && <Texture at={front} U={W} y0={0} y1={BH} mat={st.base} z={Z} />}
+      {gable && <polyline points={poly([X - s * 0.3, H - 0.15, Z], [X + (s * W) / 2, H + R + 0.15, Z], [X + s * (W + 0.3), H - 0.15, Z])} fill="none" stroke={st.roof} strokeWidth={Math.max(1, (0.22 * F) / Z)} strokeLinejoin="round" />}
+      {gable ? (
+        <g>
+          <Pane at={front} u0={W * 0.18} u1={W * 0.42} v0={1.15} v1={2.35} z={Z} />
+          <Pane at={front} u0={W * 0.58} u1={W * 0.82} v0={1.15} v1={2.35} z={Z} />
+          <Pane at={front} u0={W * 0.43} u1={W * 0.57} v0={H + 0.25} v1={H + 0.95} z={Z} />
+        </g>
+      ) : (
+        <g>
+          <Pane at={front} u0={W * 0.12} u1={W * 0.62} v0={0.7} v1={H - 0.2} z={Z} />
+          <Pane at={front} u0={W * 0.7} u1={W * 0.88} v0={1.2} v1={H - 0.2} z={Z} />
+        </g>
+      )}
+      {!gable && <polyline points={poly([X, H + R, Z], [X + s * W, H + R, Z])} fill="none" stroke={edge} strokeWidth={ew * 2.2} />}
+    </g>
+  );
+}
+
 function House({ h, Z, scanP, th, t }) {
   const c = th.house;
   const stroke = c.stroke[h.i % 2];
-  const s = h.side, X = s * 7.6, W = 7.5, D = 5.5, H = 3 + (h.i % 3) * 0.35, R = 2 + (h.i % 2) * 0.5;
+  const s = h.side, X = s * 7.6, W = 7.5, D = 5.5;
+  const { H, R } = th.materials ? houseShape(h.i) : { H: 3 + (h.i % 3) * 0.35, R: 2 + (h.i % 2) * 0.5 };
   const fog = clamp((SPAN - Z) / 12, 0, 1) * clamp((Z - 3.4) / 1.6, 0, 1);
   const tagScale = clamp(11 / Z, 0.4, 1) * pop(clamp((22 - Z) / 8, 0, 1), 0.55, 0.2) * clamp((Z - 9) / 3, 0, 1);
   const [tx, ty] = proj(X + (s * W) / 2, H + R + 0.6, Z);
@@ -165,6 +298,8 @@ function House({ h, Z, scanP, th, t }) {
   const ly2 = y0 + (y1 - y0) * clamp((scanP - 0.15) / 0.5, 0, 1);
   return (
     <g opacity={fog}>
+      {th.materials ? <MaterialBody h={h} X={X} s={s} W={W} D={D} Z={Z} /> : (
+        <g>
       <g stroke={stroke} strokeWidth={sw} strokeLinejoin="round" filter={`url(#glow-${th.key})`}>
         <polygon points={poly([X, 0, Z], [X, 0, Z + D], [X, H, Z + D], [X, H, Z])} fill={c.side} />
         <polygon points={poly([X, H, Z], [X, H, Z + D], [X + (s * W) / 2, H + R, Z + D], [X + (s * W) / 2, H + R, Z])} fill={c.roof} />
@@ -177,6 +312,8 @@ function House({ h, Z, scanP, th, t }) {
         <polygon points={poly([X + s * W * 0.58, 1.1, Z], [X + s * W * 0.8, 1.1, Z], [X + s * W * 0.8, 2.3, Z], [X + s * W * 0.58, 2.3, Z])} />
       </g>
       <polygon points={poly([X, 0, Z + 3.1], [X, 0, Z + 4.1], [X, 2.1, Z + 4.1], [X, 2.1, Z + 3.1])} fill={stroke} opacity="0.55" />
+        </g>
+      )}
       {lz > 6 && th.palms && h.i % 2 === 0 && <Palm s={s} z={lz} t={t + h.i} th={th} />}
       {lz > 6 && !(th.palms && h.i % 2 === 0) && (
         <g>
