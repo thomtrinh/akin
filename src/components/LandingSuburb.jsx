@@ -19,7 +19,9 @@ const SP = Math.sin(PITCH), CP = Math.cos(PITCH);
 const HY = CY - F * Math.tan(PITCH); // the horizon's height in the picture
 const SKY_SHIFT = HY - 178; // the sky art is drawn for a horizon at 178
 const depth = (y, z) => z * CP - (y - CAM_H) * SP;
+const CURB_H = 0.18; // everything beyond the road sits on top of the kerb
 const proj = (x, y, z) => {
+  if (Math.abs(x) > 3.6001) y += CURB_H;
   const dy = y - CAM_H, zc = z * CP - dy * SP, yc = dy * CP + z * SP;
   return [CX + (x * F) / zc, CY - (yc * F) / zc];
 };
@@ -32,6 +34,7 @@ const SPEED = 11; // metres per second
 const GAP = 7; // metres between one house and the next (they alternate sides, so 14 m along each side)
 const SPAN = 8 * GAP; // the street repeats after this many metres
 const RUNNER_Z = 4.5;
+const SCAN_FAR = 30, SCAN_LEN = 9; // a house is scanned while it is this far ahead (metres)
 const LASER = [0.02, 0.13]; // the part of a house's scan in which the laser travels from her eye to the roof
 const sweepAt = (scanP) => clamp((scanP - LASER[1]) / 0.57, 0, 1);
 
@@ -46,10 +49,10 @@ const C = {
   sky: ['#f4cfc8', '#fbe6df', '#fff7f1'],
   sun: ['#ff7a6b', '#d42a3c', '#a51d2e'],
   hills: '#f1dcd5', hillsLine: '#e6b3ac', city: '#ead6ce',
-  lawn: '#bccb93', lawn2: '#b3c38a', haze: '#efe4d8',
+  lawn: '#6fb83f', lawn2: '#5ea833', haze: '#efe4d8',
   road: '#2b2628', dash: '#f6f3f0', curb: '#ece7e0', walk: '#e7e1d8', joint: '#cfc7bb', drive: '#ddd6cc',
   ink: '#2b2628', glass: '#f6d6a6', beam: '#d42a3c', tag: '#2e6b55',
-  shrub: ['#7f9b6a', '#6d8a5c', '#8aa676'], planter: '#d8d0c4', gravel: '#a59f97',
+  shrub: ['#3f8a35', '#2f7a2c', '#4f9a3e'], planter: '#d8d0c4', gravel: '#a59f97',
   you: { suit: '#d42a3c', suitD: '#a51d2e', hair: '#3a2418', pants: '#2c2f45', rim: '#ffffff', sole: '#d42a3c', skin: '#e0a27c', glow: '#ffd2cc' },
 };
 
@@ -92,7 +95,7 @@ const Backdrop = memo(function Backdrop() {
         <linearGradient id="sb-sun" x1="0" y1="0" x2="0" y2="1">{C.sun.map((c, i) => <stop key={i} offset={i / 2} stopColor={c} />)}</linearGradient>
         <radialGradient id="sb-glow"><stop offset="0.45" stopColor="#ff7a6b" stopOpacity="0.45" /><stop offset="1" stopColor="#ff7a6b" stopOpacity="0" /></radialGradient>
         <linearGradient id="sb-lawn" gradientUnits="userSpaceOnUse" x1="0" y1={HY} x2="0" y2="460">
-          <stop offset="0" stopColor={C.haze} /><stop offset="0.12" stopColor="#d3d6b3" /><stop offset="0.4" stopColor={C.lawn} /><stop offset="1" stopColor="#adbd83" />
+          <stop offset="0" stopColor={C.haze} /><stop offset="0.1" stopColor="#b5d88c" /><stop offset="0.35" stopColor={C.lawn} /><stop offset="1" stopColor="#62ad36" />
         </linearGradient>
         <mask id="sb-stripes">
           <rect width="800" height="460" fill="#fff" />
@@ -109,15 +112,17 @@ const Backdrop = memo(function Backdrop() {
       <rect y={HY} width="800" height={460 - HY} fill="url(#sb-lawn)" />
       {/* mown stripes in the front yards */}
       {[-1, 1].map((s) => Array.from({ length: 10 }, (_, k) => k % 2 === 0 && (
-        <polygon key={`${s}${k}`} points={strip(s * (WALK1 + k * 1.6), s * (WALK1 + (k + 1) * 1.6))} fill={C.lawn2} opacity="0.55" />
+        <polygon key={`${s}${k}`} points={strip(s * (WALK1 + k * 1.6), s * (WALK1 + (k + 1) * 1.6))} fill={C.lawn2} opacity="0.5" />
       )))}
       {[-1, 1].map((s) => (
         <g key={s}>
           <polygon points={strip(s * WALK0, s * WALK1)} fill={C.walk} />
-          <polygon points={strip(s * ROAD, s * CURB)} fill={C.curb} />
+          <polygon points={poly([s * 3.25, 0, 1.2], [s * ROAD, 0, 1.2], [s * ROAD, 0, 300], [s * 3.25, 0, 300])} fill="#8c8681" />
+          <polygon points={poly([s * ROAD, 0, 1.2], [s * ROAD, 0, 300], [s * ROAD, CURB_H, 300], [s * ROAD, CURB_H, 1.2])} fill="#c9c2b8" />
+          <polygon points={poly([s * ROAD, CURB_H, 1.2], [s * CURB, 0, 1.2], [s * CURB, 0, 300], [s * ROAD, CURB_H, 300])} fill={C.curb} />
         </g>
       ))}
-      <polygon points={strip(-ROAD, ROAD)} fill={C.road} />
+      <polygon points={strip(-3.25, 3.25)} fill={C.road} />
       {/* the far end of the street fades into the haze */}
       <rect y={HY - 2} width="800" height="26" fill="url(#sb-haze)" />
       <defs>
@@ -134,7 +139,7 @@ function Win({ at, u0, u1, y0, y1, frame, panes = 1, detail }) {
   const q = (u, y) => at(u, y);
   const f = 0.1;
   const out = [<polygon key="f" points={poly(q(u0, y0), q(u1, y0), q(u1, y1), q(u0, y1))} fill={frame} />,
-    <polygon key="g" points={poly(q(u0 + f, y0 + f), q(u1 - f, y0 + f), q(u1 - f, y1 - f), q(u0 + f, y1 - f))} fill={C.glass} />];
+    <polygon key="g" points={poly(q(u0 + f, y0 + f), q(u1 - f, y0 + f), q(u1 - f, y1 - f), q(u0 + f, y1 - f))} fill="url(#sb-glass)" />];
   if (detail) {
     const w = u1 - u0, h = y1 - y0;
     out.push(<polygon key="r" points={poly(q(u0 + w * 0.15, y1 - f), q(u0 + w * 0.42, y1 - f), q(u0 + w * 0.12, y0 + h * 0.25), q(u0 + f, y0 + h * 0.25), q(u0 + f, y1 - h * 0.35))} fill="#fff" opacity="0.28" />);
@@ -212,7 +217,7 @@ function House({ h, Z, scanP }) {
   const st = h.st;
   const f = faces(h, Z);
   const { s, X, H, topM, endM, wallM, endG, wallG } = f;
-  const near = Z < 26; // fine detail only where it can be seen
+  const near = Z < SCAN_FAR + 2; // fine detail only where it can be seen
   const zMid = Z + D / 2;
   const [mainFill, mainLine] = WOOD[st.main], [garFill, garLine] = WOOD[st.garage];
   const ew = Math.max(0.5, (0.035 * F) / Z), cap = Math.max(1.2, (0.12 * F) / Z);
@@ -295,7 +300,7 @@ function House({ h, Z, scanP }) {
       {near && <Grain at={wallG} u0={0.4} u1={2.8} y0={0} y1={2.3} line="#000" dir="h" z={Z + 1.6} />}
       <polyline points={poly([X, 3, Z + GL], [X, 3, Z], [X + s * GD, 3, Z])} fill="none" stroke={C.ink} strokeWidth={cap} />
 
-      {Z > 4 && <Mailbox s={s} z={Z - 0.7} up={clamp((22 - 8 * 0.72 - Z + 0.6) / 1.2, 0, 1)} />}
+      {Z > 4 && <Mailbox s={s} z={Z - 0.7} up={clamp((SCAN_FAR - SCAN_LEN * 0.72 - Z + 0.6) / 1.2, 0, 1)} />}
       {scanP > LASER[1] && scanP < 0.8 && <Sweep h={h} Z={Z} f={f} scanP={scanP} />}
     </g>
   );
@@ -375,8 +380,8 @@ export default function SuburbChase({ runner = 'sil' }) {
   const t = useClock();
   const cz = (t * SPEED) % SPAN;
   const houses = HOUSES.map((h) => ({ h, Z: ((((h.zw - cz - 2) % SPAN) + SPAN) % SPAN) + 2 })).sort((a, b) => b.Z - a.Z);
-  const scanning = houses.find(({ Z }) => Z > 14 && Z < 22);
-  const scanP = scanning ? (22 - scanning.Z) / 8 : 0;
+  const scanning = houses.find(({ Z }) => Z > SCAN_FAR - SCAN_LEN && Z < SCAN_FAR);
+  const scanP = scanning ? (SCAN_FAR - scanning.Z) / SCAN_LEN : 0;
   const [fx, fy] = proj(0, 0, RUNNER_Z);
   const sc = (1.75 * 1.3 * F) / depth(0, RUNNER_Z) / 126;
   const look = scanning && scanP < 0.8 ? scanning.h.side : 0;
@@ -402,16 +407,20 @@ export default function SuburbChase({ runner = 'sil' }) {
       <Backdrop />
       <svg viewBox="0 0 800 460" role="img" aria-label="Seen from behind, a realtor runs down a suburban street and scans each house for its sold price">
         <defs>
+          <linearGradient id="sb-glass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#dbe4e8" /><stop offset="0.55" stopColor="#a9bcc6" /><stop offset="1" stopColor="#7e95a1" /></linearGradient>
           <linearGradient id="sb-sweep" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={C.beam} stopOpacity="0" /><stop offset="1" stopColor={C.beam} stopOpacity="0.38" /></linearGradient>
         </defs>
         <path d={segs(joints)} stroke={C.joint} strokeWidth="1" />
         {dashes.map((d, i) => <polygon key={i} points={d} fill={C.dash} opacity="0.9" />)}
         {houses.map(({ h, Z }) => <House key={h.i} h={h} Z={Z} scanP={scanning && scanning.h === h ? scanP : 0} />)}
         {houses.map(({ h, Z }) => {
-          const p = (22 - Z) / 8;
-          const scale = clamp(11 / Z, 0.4, 1) * pop(clamp(p, 0, 1), 0.72, 0.2) * clamp((Z - 9) / 3, 0, 1);
+          // The price stays up from the scan until the house is nearly alongside, at a size that reads,
+          // and is held inside the picture so it never slides off the edge.
+          const p = (SCAN_FAR - Z) / SCAN_LEN;
+          const scale = 0.95 * pop(clamp(p, 0, 1), 0.72, 0.2) * clamp((Z - 8) / 2.5, 0, 1);
           if (scale <= 0.01) return null;
-          const [tx, ty] = proj(h.side * (HOUSE_X + W * 0.35), h.st.H + 1.1, Z + GL);
+          let [tx, ty] = proj(h.side * (HOUSE_X + 1.2), h.st.H + 0.9, Z + GL);
+          tx = clamp(tx, 80, 720); ty = clamp(ty, 46, 400);
           return (
             <g key={h.i} transform={`translate(${tx.toFixed(1)} ${ty.toFixed(1)})`}>
               {p > 0.72 && p < 0.95 && <Sparkles p={(p - 0.72) / 0.23} />}
@@ -422,7 +431,6 @@ export default function SuburbChase({ runner = 'sil' }) {
         {laser}
         {runner !== 'none' && (
           <g>
-            <ellipse cx={fx} cy={fy} rx={30 * sc} ry={9 * sc} fill="#fff" opacity="0.28" />
             <g transform={`translate(${fx.toFixed(1)} ${fy.toFixed(1)}) scale(${sc.toFixed(3)} ${(sc * 0.94).toFixed(3)})`}>
               {/* a white outline: the same figure drawn underneath with a thick white edge */}
               <g stroke="#fff" strokeWidth="13" strokeLinejoin="round" opacity="0.14"><Runner {...runnerProps} /></g>

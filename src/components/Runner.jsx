@@ -69,7 +69,7 @@ function taper(a, b, wa, wb, half = 0) {
 }
 
 /** Editorial: tailored and shaded, like a magazine illustration. */
-function Editorial({ P, B, c, look, mono = false }) {
+function Editorial({ P, B, c, look, mono = false, hat }) {
   const { hipY, shY, sw, headY, headR } = B;
   const skin = c.skin ?? '#e0a27c';
   const shoe = mono ? c.suit : '#f4f1ee', sole = mono ? c.suit : '#c9c2ba';
@@ -125,6 +125,19 @@ function Editorial({ P, B, c, look, mono = false }) {
       {!mono && [-6, -2, 2, 6].map((dx) => (
         <path key={dx} d={`M${head[0] + dx * 0.4} ${head[1] - headR + 1} Q${head[0] + dx} ${head[1]} ${head[0] + dx * 0.5} ${head[1] + headR - 3}`} fill="none" stroke="#7a5238" strokeWidth="0.9" opacity="0.6" />
       ))}
+      {hat && (() => {
+        // A cap seen from behind: crown, seams, a button on top, the strap opening the ponytail comes through.
+        const [hx, hy, r] = [head[0], head[1], headR];
+        return (
+          <g>
+            <ellipse cx={hx - r - 0.6} cy={hy + 1.2} rx="2.4" ry="1.3" fill={hat} />
+            <ellipse cx={hx + r + 0.6} cy={hy + 1.2} rx="2.4" ry="1.3" fill={hat} />
+            <path d={`M${hx - r - 1.2} ${hy + 2} C${hx - r - 1.2} ${hy - r - 3.5} ${hx + r + 1.2} ${hy - r - 3.5} ${hx + r + 1.2} ${hy + 2} L${hx + 4} ${hy + 2} Q${hx} ${hy - 3.5} ${hx - 4} ${hy + 2} Z`} fill={hat} />
+            <path d={`M${hx} ${hy - r - 1.6} Q${hx - 0.6} ${hy - 6} ${hx} ${hy - 2.5}`} fill="none" stroke="#8f1b2a" strokeWidth="0.7" opacity="0.6" />
+            <circle cx={hx} cy={hy - r - 1.5} r="1.5" fill="#8f1b2a" />
+          </g>
+        );
+      })()}
       <g transform={`rotate(${P.tail.toFixed(1)} ${head[0]} ${head[1] - 3})`}>
         <path d={`M${head[0] - 4.5} ${head[1] - 3} C${head[0] - 9} ${head[1] + 10} ${head[0] - 3} ${head[1] + 22} ${head[0] + 1} ${head[1] + 30} C${head[0] + 6} ${head[1] + 20} ${head[0] + 7} ${head[1] + 8} ${head[0] + 4.5} ${head[1] - 3} Z`} fill={mono ? c.hair : 'url(#ed-hair)'} />
         {!mono && <path d={`M${head[0]} ${head[1]} Q${head[0] - 2} ${head[1] + 14} ${head[0] + 1} ${head[1] + 26}`} fill="none" stroke="#7a5238" strokeWidth="0.9" opacity="0.7" />}
@@ -205,7 +218,7 @@ export default function Runner({ t, scan = 0, look = 0, variant = 'a', c }) {
   if (variant === 'sil') {
     // Dark silhouette: the tailored figure in one charcoal, outlined by the scene's light rim.
     const ink = '#2b2628';
-    return <g transform={`translate(0 ${P.bob.toFixed(2)})`}><Editorial P={P} B={B} look={look} mono c={{ ...c, suit: ink, suitD: ink, pants: ink, hair: ink, skin: ink }} /></g>;
+    return <g transform={`translate(0 ${P.bob.toFixed(2)})`}><Editorial P={P} B={B} look={look} mono hat={c.hat ?? '#d42a3c'} c={{ ...c, suit: ink, suitD: ink, pants: ink, hair: ink, skin: ink }} /></g>;
   }
   const { hipY, shY, sw, headY, headR } = B;
   const skin = c.skin ?? '#e0a27c';
