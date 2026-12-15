@@ -131,16 +131,17 @@ function Radar() {
 }
 
 /** The landing page: the pitch and search, beside a radar that finds sales around your home. */
-// Scene prototypes under review: /#side, /#chase, /#iso, and sci-fi chase takes /#neon, /#holo, /#cyber.
-// Anything else shows the radar.
-const SCENES = { side: SideScene, chase: ChaseScene, iso: IsoScene, neon: NeonChase, holo: HoloChase, cyber: CyberChase };
+// The landing scene: a realtor running down a synthwave street, scanning houses for their sold prices.
+// Earlier prototypes stay reachable for comparison: /#radar, /#side, /#chase, /#iso, /#holo, /#cyber.
+const SCENES = { radar: Radar, side: SideScene, chase: ChaseScene, iso: IsoScene, neon: NeonChase, holo: HoloChase, cyber: CyberChase };
 
 function BlocksLanding({ onOpen, hash }) {
-  const Scene = SCENES[hash] ?? Radar;
+  const Scene = SCENES[hash] ?? NeonChase;
+  const neon = Scene === NeonChase;
   return (
-    <main className="landing">
+    <main className={`landing ${neon ? 'landing--neon' : ''}`}>
       <section className="landing__pitch">
-        <Logo />
+        <Logo invert={neon} />
         <h1>See what homes <em>akin</em> to yours sold for.</h1>
         <SearchBar onSelect={onOpen} autoFocus />
         <Hint onOpen={onOpen} />

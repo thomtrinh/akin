@@ -19,7 +19,8 @@ const THEMES = {
     lamp: '#00f0ff',
     tag: { fill: 'rgba(0, 240, 255, 0.16)', stroke: '#00f0ff', text: '#e9fdff' },
     beam: '#00f0ff', flash: '#00f0ff',
-    you: { suit: '#ff2975', suitD: '#c4125a', hair: '#1a0b2e', pants: '#2a1458', rim: '#00f0ff' },
+    you: { suit: '#ff2975', suitD: '#c4125a', hair: '#1a0b2e', pants: '#2a1458', rim: '#00f0ff', sole: '#00f0ff', trim: '#7ff6ff' },
+    palms: true, skyline: true, streaks: true, sparkle: true, scrollStripes: true,
   },
   /** Bright future day: vivid sky, glassy white homes, holographic tags. */
   holo: {
@@ -52,6 +53,45 @@ const THEMES = {
 const rnd = (n) => ((Math.sin(n * 91.345) * 47453.5453) % 1 + 1) % 1;
 const STARS = Array.from({ length: 60 }, (_, i) => ({ x: rnd(i) * 800, y: rnd(i + 300) * 150, r: 0.6 + rnd(i + 600) * 1.4 }));
 
+/** A synthwave palm: dark trunk, neon fronds that sway a little. */
+function Palm({ s, z, t }) {
+  const [bx, by] = proj(s * 4.7, 0, z);
+  const [tx, ty] = proj(s * 4.4, 3.6, z);
+  const k = F / z;
+  const sway = Math.sin(t * 1.3) * 0.06 * k;
+  const fronds = [-150, -115, -80, -40, -5, 25].map((a) => {
+    const r = (a * Math.PI) / 180, len = (1.15 + Math.cos(r * 2) * 0.2) * k;
+    const ex = tx + Math.cos(r) * len + sway, ey = ty + Math.sin(r) * len * 0.5 + 0.55 * k;
+    return `M${tx.toFixed(1)} ${ty.toFixed(1)} Q${(tx + Math.cos(r) * len * 0.55).toFixed(1)} ${(ty - 0.3 * k).toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`;
+  });
+  return (
+    <g filter="url(#glow-neon)" strokeLinecap="round" fill="none">
+      <path d={`M${bx} ${by} Q${bx + s * 0.3 * k} ${(by + ty) / 2} ${tx} ${ty}`} stroke="#ff2bd6" strokeWidth={0.16 * k} />
+      <path d={`M${bx} ${by} Q${bx + s * 0.3 * k} ${(by + ty) / 2} ${tx} ${ty}`} stroke="#1a0b2e" strokeWidth={0.1 * k} />
+      {fronds.map((d, i) => <path key={i} d={d} stroke="#39ff9f" strokeWidth={0.08 * k} />)}
+    </g>
+  );
+}
+
+/** Four little stars bursting out from a price tag as it appears. */
+function Sparkles({ p, color }) {
+  return (
+    <g fill={color} opacity={1 - p}>
+      {[-150, -30, -110, -70].map((a, i) => {
+        const r = (a * Math.PI) / 180, d = 24 + p * 34;
+        const x = Math.cos(r) * d * 1.4, y = -22 + Math.sin(r) * d;
+        return <path key={i} transform={`translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(1 - p * 0.5).toFixed(2)})`} d="M0 -6 L1.6 -1.6 L6 0 L1.6 1.6 L0 6 L-1.6 1.6 L-6 0 L-1.6 -1.6 Z" />;
+      })}
+    </g>
+  );
+}
+
+const SKYLINE = Array.from({ length: 34 }, (_, i) => {
+  const x = i * 24 + rnd(i + 900) * 8;
+  return { x, w: 14 + rnd(i + 950) * 12, h: 8 + rnd(i + 990) * (Math.abs(x - 400) < 120 ? 14 : 34), lit: rnd(i + 1200) };
+});
+const STREAKS = Array.from({ length: 16 }, (_, i) => ({ x: (i % 2 ? 1 : -1) * (3.9 + rnd(i + 70) * 1.4), z: rnd(i + 140) * 40, y: 0.05 + rnd(i + 210) * 0.4 }));
+
 function HoloTag({ price, scale, th, extra }) {
   if (scale <= 0.01) return null;
   const text = `Sold ${moneyShort(price)}`;
@@ -71,7 +111,7 @@ function HoloTag({ price, scale, th, extra }) {
 function House({ h, Z, scanP, th, t }) {
   const c = th.house;
   const stroke = c.stroke[h.i % 2];
-  const s = h.side, X = s * 6.4, W = 7.5, D = 5.5, H = 3.3, R = 2.3;
+  const s = h.side, X = s * 6.4, W = 7.5, D = 5.5, H = 3 + (h.i % 3) * 0.35, R = 2 + (h.i % 2) * 0.5;
   const fog = clamp((SPAN - Z) / 12, 0, 1);
   const tagScale = clamp(11 / Z, 0.4, 1) * pop(clamp((22 - Z) / 8, 0, 1), 0.55, 0.2) * clamp((Z - 9) / 3, 0, 1);
   const [tx, ty] = proj(X + (s * W) / 2, H + R + 0.6, Z);
@@ -90,7 +130,8 @@ function House({ h, Z, scanP, th, t }) {
   const ly2 = y0 + (y1 - y0) * clamp((scanP - 0.15) / 0.5, 0, 1);
   return (
     <g opacity={fog}>
-      {lz > 1.6 && (
+      {lz > 1.6 && th.palms && h.i % 2 === 0 && <Palm s={s} z={lz} t={t + h.i} />}
+      {lz > 1.6 && !(th.palms && h.i % 2 === 0) && (
         <g>
           <line x1={bx} y1={by} x2={lx} y2={ly} stroke="#3a3550" strokeWidth={(0.12 * F) / lz} />
           <circle cx={lx} cy={ly} r={(0.28 * F) / lz} fill={th.lamp} opacity={flicker} filter={`url(#glow-${th.key})`} />
@@ -102,6 +143,7 @@ function House({ h, Z, scanP, th, t }) {
         <polygon points={poly([X, H, Z], [X, H, Z + D], [X + (s * W) / 2, H + R, Z + D], [X + (s * W) / 2, H + R, Z])} fill={c.roof} />
         <polygon points={poly(...front)} fill={c.wall} />
       </g>
+      <polyline points={poly([X + (s * W) / 2, H + R, Z], [X + (s * W) / 2, H + R, Z + D])} fill="none" stroke="#fff" strokeWidth={sw * 0.6} opacity="0.7" />
       <g fill={c.window} opacity={0.9} filter={`url(#glow-${th.key})`}>
         <polygon points={poly([X, 1.1, Z + 0.8], [X, 1.1, Z + 2], [X, 2.3, Z + 2], [X, 2.3, Z + 0.8])} />
         <polygon points={poly([X + s * W * 0.2, 1.1, Z], [X + s * W * 0.42, 1.1, Z], [X + s * W * 0.42, 2.3, Z], [X + s * W * 0.2, 2.3, Z])} />
@@ -124,6 +166,7 @@ function House({ h, Z, scanP, th, t }) {
         </g>
       )}
       <g transform={`translate(${tx.toFixed(1)} ${ty.toFixed(1)})`}>
+        {th.sparkle && scanP > 0.55 && scanP < 0.9 && <Sparkles p={(scanP - 0.55) / 0.35} color={th.tag.stroke} />}
         <HoloTag
           price={sold.price} scale={tagScale} th={th}
           extra={th.hud ? [`MATCH ${97 - (h.i % 4) * 3}%`, `$/SQFT ${Math.round(sold.price / sold.sqft)}`] : null}
@@ -156,7 +199,10 @@ function FutureChase({ theme }) {
           </linearGradient>
           <mask id={g('stripes')}>
             <rect width="800" height="460" fill="#fff" />
-            {sun.stripes && [0, 1, 2, 3, 4, 5].map((i) => <rect key={i} y={140 + i * 8 + i * i * 0.6} width="800" height={1.5 + i * 1.2} fill="#000" />)}
+            {sun.stripes && [0, 1, 2, 3, 4, 5, 6].map((i) => {
+              const y = th.scrollStripes ? (i * 11 + t * 7) % 77 : i * 11;
+              return <rect key={i} y={(140 + y).toFixed(1)} width="800" height={(0.6 + (y / 77) * 7).toFixed(2)} fill="#000" />;
+            })}
           </mask>
           <filter id={`glow-${theme}`} x="-40%" y="-40%" width="180%" height="180%">
             <feGaussianBlur stdDeviation={th.house.glow} result="b" />
@@ -171,6 +217,7 @@ function FutureChase({ theme }) {
           </filter>
           <radialGradient id="phone-glow"><stop offset="0" stopColor={th.beam} stopOpacity="0.9" /><stop offset="1" stopColor={th.beam} stopOpacity="0" /></radialGradient>
           <linearGradient id={g('beam')} x1="0" y1="1" x2="1" y2="0"><stop offset="0" stopColor={th.beam} stopOpacity="0.85" /><stop offset="1" stopColor={th.beam} stopOpacity="0.05" /></linearGradient>
+          <radialGradient id={g('sunglow')}><stop offset="0.45" stopColor="#ff2975" stopOpacity="0.45" /><stop offset="1" stopColor="#ff2975" stopOpacity="0" /></radialGradient>
           <radialGradient id={g('halo')}><stop offset="0.5" stopColor="#fff" stopOpacity="0.6" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></radialGradient>
         </defs>
         <rect width="800" height="460" fill={`url(#${g('sky')})`} />
@@ -184,11 +231,24 @@ function FutureChase({ theme }) {
         ) : (
           <circle cx="400" cy="150" r={sun.r} fill={`url(#${g('sun')})`} mask={`url(#${g('stripes')})`} />
         )}
+        {th.key === 'neon' && <circle cx="400" cy="150" r={sun.r + 70} fill={`url(#${g('sunglow')})`} />}
         <path
           d="M0 178 L70 150 L130 166 L210 128 L290 168 L350 160 L400 172 L450 158 L520 134 L600 166 L690 140 L760 160 L800 152 V180 H0 Z"
           fill={th.hills.fill} stroke={th.hills.stroke} strokeWidth="1.5" filter={`url(#glow-${theme})`}
         />
+        {th.skyline && (
+          <g>
+            {SKYLINE.map((b, i) => (
+              <g key={i}>
+                <rect x={b.x} y={178 - b.h} width={b.w} height={b.h} fill="#1b0a3a" />
+                {b.lit > 0.4 && <rect x={b.x + 3} y={178 - b.h + 4} width="2" height="2" fill="#ffd319" opacity={0.5 + 0.5 * Math.sin(t * 1.5 + i)} />}
+                {b.lit > 0.7 && <rect x={b.x + b.w - 6} y={178 - b.h + 9} width="2" height="2" fill="#00f0ff" opacity="0.8" />}
+              </g>
+            ))}
+          </g>
+        )}
         <rect y="178" width="800" height="282" fill={th.ground} />
+        {th.key === 'neon' && <line x1="0" x2="800" y1="178.5" y2="178.5" stroke="#ff2bd6" strokeWidth="2" filter="url(#glow-neon)" />}
         <g stroke={th.grid} strokeWidth="1.2" opacity={th.gridOpacity}>
           {Array.from({ length: 22 }, (_, m) => {
             const z = m * 2.5 + 1.3 - (cz % 2.5);
@@ -214,6 +274,15 @@ function FutureChase({ theme }) {
           if (z < 1.3) return null;
           return <polygon key={m} points={poly([-0.1, 0, z], [0.1, 0, z], [0.1, 0, z + 1.8], [-0.1, 0, z + 1.8])} fill={th.dash} opacity="0.9" />;
         })}
+        {th.streaks && (
+          <g stroke="#00f0ff" strokeLinecap="round" filter="url(#glow-neon)">
+            {STREAKS.map((p, i) => {
+              const z = ((((p.z - cz * 1.8) % SPAN) + SPAN) % SPAN) + 1.6;
+              const [ax, ay] = proj(p.x, p.y, z), [bx, by] = proj(p.x, p.y, z + 1.6);
+              return <line key={i} x1={ax} y1={ay} x2={bx} y2={by} strokeWidth={Math.min(3, 8 / z)} opacity={clamp(1 - z / 30, 0, 0.8)} />;
+            })}
+          </g>
+        )}
         {houses.map(({ h, Z }) => (
           <House key={h.i} h={h} Z={Z} th={th} t={t} scanP={scanning && scanning.h === h ? scanP : 0} />
         ))}

@@ -107,7 +107,7 @@ function Realtor({ t, running, prop, reach = -100 }) {
 }
 
 /** Seen from behind, feet at (0, 0). `scan` is -1 or 1 (raise the left or right arm) or 0. */
-export function RealtorBack({ t, scan, suit = SUIT, suitD = SUIT_D, hair = HAIR, pants = PANTS }) {
+export function RealtorBack({ t, scan, suit = SUIT, suitD = SUIT_D, hair = HAIR, pants = PANTS, sole = '#cfc6bd', trim = null }) {
   const ph = t * 2.7 * 2 * Math.PI;
   const s = Math.sin(ph);
   const bob = -Math.abs(Math.cos(ph)) * 6;
@@ -115,7 +115,7 @@ export function RealtorBack({ t, scan, suit = SUIT, suitD = SUIT_D, hair = HAIR,
   const Leg = ({ x, l }) => (
     <g>
       <rect x={x - 5.5} y={-56} width="11" height={50 - l} rx="5" fill={pants} />
-      <ellipse cx={x} cy={-5 - l} rx="6.5" ry={l > 4 ? 4.5 : 3.5} fill={l > 4 ? '#cfc6bd' : SHOE} />
+      <ellipse cx={x} cy={-5 - l} rx="6.5" ry={l > 4 ? 4.5 : 3.5} fill={l > 4 ? sole : SHOE} />
     </g>
   );
   const Arm = ({ side }) => {
@@ -142,11 +142,13 @@ export function RealtorBack({ t, scan, suit = SUIT, suitD = SUIT_D, hair = HAIR,
       <Arm side={1} />
       <path d="M-17 -93 Q0 -98 17 -93 L14 -50 Q0 -46 -14 -50 Z" fill={suit} />
       <path d="M0 -62 V-50" stroke={suitD} strokeWidth="1.5" />
+      {trim && <path d="M-16 -90 L-13.5 -51 M16 -90 L13.5 -51 M-13 -52 Q0 -48 13 -52" fill="none" stroke={trim} strokeWidth="1.6" strokeLinecap="round" />}
       <rect x="-4" y="-100" width="8" height="8" fill={SKIN} />
       <circle cx="-12.5" cy="-104" r="3.5" fill={SKIN} />
       <circle cx="12.5" cy="-104" r="3.5" fill={SKIN} />
       <circle cy="-106" r="12.5" fill={hair} />
       <circle cy="-119" r="7" fill={hair} />
+      {trim && <path d="M-8 -113 A10 10 0 0 1 7 -114" fill="none" stroke={trim} strokeWidth="1.4" opacity="0.6" strokeLinecap="round" />}
       <rect x="-4" y="-114" width="8" height="3" rx="1.5" fill={suitD} />
     </g>
   );
