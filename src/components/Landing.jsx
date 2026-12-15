@@ -3,6 +3,7 @@ import SearchBar from './SearchBar.jsx';
 import { isLive } from '../data/provider.js';
 import { sampleProperties } from '../data/sampleProperties.js';
 import { moneyShort } from '../lib/format.js';
+import { EditorialLanding, NoirLanding, ProductLanding } from './LandingOptions.jsx';
 
 const byId = Object.fromEntries(sampleProperties.map((p) => [p.id, p]));
 
@@ -130,5 +131,7 @@ export default function Landing({ onOpen }) {
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
-  return hash === 'red' ? <RedLanding onOpen={onOpen} /> : <BlocksLanding onOpen={onOpen} />;
+  // Options under review: /#noir, /#editorial, /#product (see LandingOptions.jsx).
+  const Page = { red: RedLanding, noir: NoirLanding, editorial: EditorialLanding, product: ProductLanding }[hash] ?? BlocksLanding;
+  return <Page onOpen={onOpen} />;
 }
