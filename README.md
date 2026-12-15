@@ -15,48 +15,6 @@ changes are served from the Cloudflare edge cache. Comps are always fetched at 2
 
 The RentCast key exists only as a server-side secret. The browser calls `/api/*` on this site.
 
-## Password
-
-`functions/_middleware.js` puts the whole site (pages and `/api`) behind one shared password,
-the `DEMO_PASSWORD` secret. Signing in sets a 30-day HttpOnly cookie. Changing the secret
-signs everyone out. If the secret is missing, the site refuses all requests. Sign out at `/__auth/logout`.
-
-## Develop
-
-```sh
-npm install
-npm run dev                 # sample data, http://localhost:5173
-```
-
-Live data locally:
-
-```sh
-cp .dev.vars.example .dev.vars          # add RENTCAST_API_KEY and DEMO_PASSWORD
-echo VITE_DATA_SOURCE=live > .env.local
-npm run dev:api                         # API on :8788 (rebuild after server changes)
-npm run dev                             # second terminal; /api is proxied to :8788
-```
-
-Then open http://localhost:5173/__auth/login once to sign in.
-
-## Deploy (Cloudflare Pages, from GitHub)
-
-Every push to `main` builds and deploys automatically. One-time setup in the Cloudflare dashboard:
-
-1. **Workers & Pages → Create → Pages → Connect to Git**, pick `thomtrinh/akin`.
-   Create it this way, not with `wrangler pages deploy`: a project created by direct upload
-   can never be connected to Git afterwards.
-2. Project name `akin` (must match `name` in `wrangler.toml`). Production branch `main`.
-   Framework preset none; build command `npm run build`; output directory `dist`.
-   Node comes from `.node-version`.
-3. Before the first build finishes, add the **secret** `DEMO_PASSWORD` under
-   Settings → Variables and Secrets (Production and Preview). Without it the site refuses every request.
-   Then retry the deployment so it picks the secret up.
-4. Custom domains → add `akin.thomastrinh.dev`.
-
-Production builds currently use sample data (`.env.production`). To switch to live data, set
-`VITE_DATA_SOURCE=live` there and add the `RENTCAST_API_KEY` secret.
-
 ## Work in progress
 
 **Area demographics** is the row of neighborhood metrics on the property card, between the
