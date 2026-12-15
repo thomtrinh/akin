@@ -9,18 +9,3 @@
 .scene-bubble rect, .scene-bubble path { fill: #fff; filter: drop-shadow(0 6px 14px rgba(29, 26, 28, 0.18)); }
 .scene-bubble text { fill: var(--ink); font: 600 13px var(--font); }
 
-/* The landing page in synthwave colours, around the neon chase scene (the default). */
-.landing--neon {
-  border-top: 0; color: #fff;
-  background: radial-gradient(55rem 38rem at 72% 48%, #3d0d5e, transparent 70%), linear-gradient(180deg, #0b0221, #1c0536);
-}
-.landing--neon::before { content: ''; position: fixed; inset: 0 0 auto; height: 4px; background: linear-gradient(90deg, #ff2975, #ff2bd6, #00f0ff); }
-.landing--neon h1 { color: #fff; }
-.landing--neon h1 em { color: #ff3b5c; text-shadow: 0 0 28px rgba(255, 41, 117, 0.65); }
-.landing--neon .landing__hint { color: rgba(255, 255, 255, 0.7); }
-.landing--neon .linklike { color: #7ff6ff; text-decoration-color: rgba(127, 246, 255, 0.5); }
-.landing--neon .linklike:hover { color: #fff; }
-.landing--neon .search input { border-color: transparent; box-shadow: 0 0 0 1px rgba(0, 240, 255, 0.45), 0 22px 60px -12px rgba(255, 41, 117, 0.5); }
-.landing--neon .search input:focus { box-shadow: 0 0 0 3px #00f0ff, 0 22px 60px -12px rgba(255, 41, 117, 0.6); }
-.landing--neon .scene { background: #0b0221; box-shadow: 0 0 0 1px rgba(0, 240, 255, 0.3), 0 40px 120px -30px rgba(255, 41, 117, 0.6); }
-@media (max-width: 900px) { .landing--neon { align-content: start; row-gap: 36px; } }

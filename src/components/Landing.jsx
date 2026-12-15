@@ -137,11 +137,10 @@ const SCENES = { radar: Radar, side: SideScene, chase: ChaseScene, iso: IsoScene
 
 function BlocksLanding({ onOpen, hash }) {
   const Scene = SCENES[hash] ?? NeonChase;
-  const neon = Scene === NeonChase;
   return (
-    <main className={`landing ${neon ? 'landing--neon' : ''}`}>
+    <main className="landing">
       <section className="landing__pitch">
-        <Logo invert={neon} />
+        <Logo />
         <h1>See what homes <em>akin</em> to yours sold for.</h1>
         <SearchBar onSelect={onOpen} autoFocus />
         <Hint onOpen={onOpen} />
