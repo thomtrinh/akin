@@ -35,6 +35,8 @@ const SPEED = 8.5; // metres per second: an easy glide
 const GAP = 7; // metres between one house and the next (they alternate sides, so 14 m along each side)
 const SPAN = 8 * GAP; // the street repeats after this many metres
 const SCAN_FAR = 30, SCAN_LEN = 9; // a house is scanned while it is this far ahead (metres)
+/** Price tag size in picture units; the picture is shown at 80% of its column, so this keeps tags at their earlier on-screen size. */
+const TAG_SIZE = 1.15 * (88 / 80);
 const SCAN_START = 0.08; // how far into a house's scan window the sweep begins
 const sweepAt = (scanP) => clamp((scanP - SCAN_START) / 0.6, 0, 1);
 
@@ -53,29 +55,30 @@ const C = {
   road: '#2b2628', dash: '#f6f3f0', curb: '#ece7e0', walk: '#e7e1d8', joint: '#cfc7bb', drive: '#ddd6cc',
   ink: '#2b2628', glass: '#f6d6a6', beam: '#d42a3c', tag: '#d42a3c',
   shrub: ['#1d4a24', '#245a2b', '#18401f'], planter: '#d8d0c4', gravel: '#a59f97',
+  roof: '#57514e', roofEdge: '#2f2b2a', roofLine: '#48423f',
   you: { suit: '#d42a3c', suitD: '#a51d2e', hair: '#3a2418', pants: '#2c2f45', rim: '#ffffff', sole: '#d42a3c', skin: '#e0a27c', glow: '#ffd2cc' },
 };
 
+/** Oak and its darker stains only: [board colour, groove colour]. */
 const WOOD = {
-  oak: ['#c9a77c', '#a88a63'], walnut: ['#8b6a4e', '#6d523c'], cedar: ['#b28462', '#8f674b'],
-  ash: ['#e6dfd3', '#cbc2b3'], pine: ['#e2cda3', '#c4ad82'], teak: ['#a07650', '#7f5c3d'],
-  redwood: ['#a3634c', '#804a37'], charred: ['#463d39', '#2f2926'], weathered: ['#bdb4a7', '#9d9488'],
-  maple: ['#d8bb8f', '#b99c70'],
+  oak: ['#c09a6b', '#a07f55'], honey: ['#b38858', '#936c43'], cedar: ['#a97a55', '#8a5f3f'],
+  teak: ['#9a6e48', '#7b5536'], chestnut: ['#86603f', '#684830'], walnut: ['#755438', '#5a3f29'],
+  espresso: ['#5b4130', '#432f22'],
 };
 /**
- * Eight modern houses, each a different pair of woods: a two-storey main block and a single-storey
- * garage in front of it. `roof`: flat (parapet) or shed (sloping up toward the street or away).
+ * Eight houses with traditional gable roofs, each a different pair of oak tones: a two-storey main
+ * block and a single-storey garage in front of it, both with the ridge running along the street.
  * `upper`: the upstairs windows, a ribbon or two tall panes. `frame`: window and metal colour.
  */
 const STYLES = [
-  { main: 'charred', garage: 'cedar', roof: 'flat', H: 5.8, upper: 'ribbon', frame: '#1d1a1c', door: '#b28462' },
-  { main: 'oak', garage: 'charred', roof: 'shed-up', H: 5.6, upper: 'pair', frame: '#1d1a1c', door: '#2b2628' },
-  { main: 'ash', garage: 'walnut', roof: 'flat', H: 6.0, upper: 'pair', frame: '#3a3536', door: '#8b6a4e' },
-  { main: 'cedar', garage: 'weathered', roof: 'shed-down', H: 6.2, upper: 'ribbon', frame: '#1d1a1c', door: '#2b2628' },
-  { main: 'weathered', garage: 'teak', roof: 'shed-up', H: 5.6, upper: 'ribbon', frame: '#5a4636', door: '#a07650' },
-  { main: 'walnut', garage: 'pine', roof: 'flat', H: 5.8, upper: 'pair', frame: '#1d1a1c', door: '#e2cda3' },
-  { main: 'pine', garage: 'charred', roof: 'shed-down', H: 6.0, upper: 'pair', frame: '#1d1a1c', door: '#2b2628' },
-  { main: 'redwood', garage: 'maple', roof: 'flat', H: 5.6, upper: 'ribbon', frame: '#3a3536', door: '#2b2628' },
+  { main: 'walnut', garage: 'oak', H: 5.8, upper: 'ribbon', frame: '#1d1a1c', door: '#c09a6b' },
+  { main: 'oak', garage: 'espresso', H: 5.6, upper: 'pair', frame: '#1d1a1c', door: '#2b2628' },
+  { main: 'honey', garage: 'walnut', H: 6.0, upper: 'pair', frame: '#3a3536', door: '#5b4130' },
+  { main: 'cedar', garage: 'chestnut', H: 6.2, upper: 'ribbon', frame: '#1d1a1c', door: '#2b2628' },
+  { main: 'chestnut', garage: 'honey', H: 5.6, upper: 'ribbon', frame: '#2b2628', door: '#9a6e48' },
+  { main: 'teak', garage: 'oak', H: 5.8, upper: 'pair', frame: '#1d1a1c', door: '#432f22' },
+  { main: 'espresso', garage: 'cedar', H: 6.0, upper: 'pair', frame: '#1d1a1c', door: '#c09a6b' },
+  { main: 'oak', garage: 'teak', H: 5.6, upper: 'ribbon', frame: '#3a3536', door: '#2b2628' },
 ];
 export const HOUSES = Array.from({ length: 8 }, (_, i) => ({ i, zw: 4 + i * GAP, side: i % 2 ? 1 : -1, st: STYLES[i] }));
 
@@ -175,19 +178,26 @@ function Grain({ at, u0, u1, y0, y1, top, line, dir = 'v', z }) {
 /** The outline of each visible face of a house, in drawing order (far to near). */
 function faces(h, Z) {
   const s = h.side, X = s * HOUSE_X, H = h.st.H;
-  const topM = h.st.roof === 'shed-up' ? (v) => H - 1.3 * (v / W) : h.st.roof === 'shed-down' ? (v) => H - 1.3 + 1.3 * (v / W) : () => H;
+  const EAVE = H - 0.5, RIDGE = EAVE + 2.6; // main block: walls up to the eaves, ridge along the street
+  const GE = 3, GR = 4.4; // garage eaves and ridge
+  const slopeM = (RIDGE - EAVE) / (W / 2), slopeG = (GR - GE) / (GD / 2);
+  const topM = () => EAVE;
+  const gable = (v) => EAVE + (RIDGE - EAVE) * (1 - Math.abs(v - W / 2) / (W / 2));
   const endM = (v, y) => [X + s * v, y, Z + GL];
   const wallM = (u, y) => [X, y, Z + u];
   const endG = (v, y) => [X + s * v, y, Z];
   const wallG = (u, y) => [X, y, Z + u];
+  const O = 0.4; // roof overhang
   return {
-    s, X, H, topM, endM, wallM, endG, wallG,
+    s, X, H, EAVE, RIDGE, GE, GR, slopeM, slopeG, topM, gable, endM, wallM, endG, wallG, O,
     polys: [
-      [endM(0, 0), endM(W, 0), endM(W, topM(W)), endM(0, topM(0))],
-      [wallM(GL, 0), wallM(D, 0), wallM(D, topM(0)), wallM(GL, topM(0))],
-      [[X, 3, Z], [X, 3, Z + GL], [X + s * GD, 3, Z + GL], [X + s * GD, 3, Z]],
-      [endG(0, 0), endG(GD, 0), endG(GD, 3), endG(0, 3)],
-      [wallG(0, 0), wallG(GL, 0), wallG(GL, 3), wallG(0, 3)],
+      [endM(0, 0), endM(W, 0), endM(W, EAVE), endM(W / 2, RIDGE), endM(0, EAVE)],
+      [wallM(GL, 0), wallM(D, 0), wallM(D, EAVE), wallM(GL, EAVE)],
+      // the street-facing slope of the main roof, with its overhang
+      [[X - s * O, EAVE - O * slopeM, Z + GL - O], [X - s * O, EAVE - O * slopeM, Z + D + O], [X + s * (W / 2), RIDGE, Z + D + O], [X + s * (W / 2), RIDGE, Z + GL - O]],
+      [endG(0, 0), endG(GD, 0), endG(GD, GE), endG(GD / 2, GR), endG(0, GE)],
+      [wallG(0, 0), wallG(GL, 0), wallG(GL, GE), wallG(0, GE)],
+      [[X - s * O, GE - O * slopeG, Z - O], [X - s * O, GE - O * slopeG, Z + GL], [X + s * (GD / 2), GR, Z + GL], [X + s * (GD / 2), GR, Z - O]],
     ],
   };
 }
@@ -264,7 +274,7 @@ function LotFence({ s, Z }) {
 function House({ h, Z, scanP }) {
   const st = h.st;
   const f = faces(h, Z);
-  const { s, X, H, topM, endM, wallM, endG, wallG } = f;
+  const { s, X, topM, gable, endM, wallM, endG, wallG, EAVE, RIDGE, GE, GR, slopeM, slopeG, O } = f;
   const near = Z < SCAN_FAR + 2; // fine detail only where it can be seen
   const zMid = Z + D / 2;
   const [mainFill, mainLine] = WOOD[st.main], [garFill, garLine] = WOOD[st.garage];
@@ -285,11 +295,14 @@ function House({ h, Z, scanP }) {
 
       {/* main block: the end that shows above and beside the garage */}
       <polygon points={poly(...f.polys[0])} fill={mainFill} stroke={C.ink} strokeWidth={ew} />
-      {near && <Grain at={endM} u0={0} u1={W} y0={0} top={topM} line={mainLine} z={Z + GL} />}
+      {near && <Grain at={endM} u0={0} u1={W} y0={0} top={gable} line={mainLine} z={Z + GL} />}
       <polygon points={poly(...f.polys[0])} fill="#000" opacity="0.06" />
       <Win at={endM} u0={0.5} u1={4.2} y0={3.6} y1={Math.min(5.3, topM(0) - 0.35, topM(4.2) - 0.35)} frame={frame} panes={3} detail={near} />
       <Win at={endM} u0={7} u1={8.5} y0={0.5} y1={2.5} frame={frame} panes={1} detail={near} />
-      <polyline points={poly(endM(0, topM(0)), endM(W, topM(W)))} fill="none" stroke={C.ink} strokeWidth={cap} />
+      {/* a small window up in the gable */}
+      <Win at={endM} u0={W / 2 - 0.55} u1={W / 2 + 0.55} y0={EAVE + 0.45} y1={EAVE + 1.35} frame={frame} panes={1} detail={near} />
+      {/* the far rake of the roof, seen against the sky */}
+      <polyline points={poly(endM(W / 2, RIDGE + 0.1), endM(W + O, EAVE - O * slopeM))} fill="none" stroke={C.roofEdge} strokeWidth={cap * 1.6} strokeLinecap="round" />
 
       {/* main block: the street side with the entry */}
       <polygon points={poly(...f.polys[1])} fill={mainFill} stroke={C.ink} strokeWidth={ew} />
@@ -319,15 +332,15 @@ function House({ h, Z, scanP }) {
       })()}
       <polygon points={poly(wallM(GL + 0.2, 2.75), wallM(GL + 2.2, 2.75), [X - s * 1.4, 2.75, Z + GL + 2.2], [X - s * 1.4, 2.75, Z + GL + 0.2])} fill={C.ink} />
       <polygon points={poly([X - s * 1.4, 2.75, Z + GL + 0.2], [X - s * 1.4, 2.75, Z + GL + 2.2], [X - s * 1.4, 2.6, Z + GL + 2.2], [X - s * 1.4, 2.6, Z + GL + 0.2])} fill="#1d1a1c" />
-      <polyline points={poly(wallM(GL, topM(0)), wallM(D, topM(0)))} fill="none" stroke={C.ink} strokeWidth={cap} />
-      {/* main roof, seen from above: membrane, parapet edge, and solar panels on some houses */}
-      <polygon points={poly([X, topM(0), Z + GL], [X, topM(0), Z + D], [X + s * W, topM(W), Z + D], [X + s * W, topM(W), Z + GL])} fill="#6e6863" stroke={C.ink} strokeWidth={cap * 0.8} />
+      {/* main roof: the street-facing slope, shingle courses, and solar panels on some houses */}
+      <polygon points={poly(...f.polys[2])} fill={C.roof} stroke={C.roofEdge} strokeWidth={cap * 0.8} />
+      {near && <path d={segs([0.55, 1.1, 1.65, 2.2, 2.75, 3.3, 3.85].map((v) => [[X + s * v, EAVE + slopeM * v + 0.02, Z + GL - O], [X + s * v, EAVE + slopeM * v + 0.02, Z + D + O]]))} stroke={C.roofLine} strokeWidth={ew} />}
       {near && h.i % 3 !== 1 && (() => {
-        const at = (v, u) => [X + s * v, topM(v) + 0.08, Z + u];
+        const at = (v, u) => [X + s * v, EAVE + slopeM * v + 0.08, Z + u];
         const cells = [];
-        for (let a = 0; a < 3; a++) for (let b = 0; b < 2; b++) {
-          const v0 = 1.2 + a * 1.9, u0 = GL + 0.9 + b * 1.8;
-          cells.push(poly(at(v0, u0), at(v0 + 1.7, u0), at(v0 + 1.7, u0 + 1.6), at(v0, u0 + 1.6)));
+        for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) {
+          const v0 = 1.0 + a * 1.75, u0 = GL + 0.6 + b * 2.1;
+          cells.push(poly(at(v0, u0), at(v0 + 1.55, u0), at(v0 + 1.55, u0 + 1.9), at(v0, u0 + 1.9)));
         }
         return <g fill="#2f3d52" stroke="#8a9bb0" strokeWidth={ew}>{cells.map((c, k) => <polygon key={k} points={c} />)}</g>;
       })()}
@@ -344,19 +357,19 @@ function House({ h, Z, scanP }) {
         </g>
       )}
 
-      {/* garage: roof, end, street side with the door */}
-      <polygon points={poly(...f.polys[2])} fill={C.gravel} stroke={C.ink} strokeWidth={ew} />
-      {near && h.i % 3 === 0 && <polygon points={poly([X + s * 2.2, 3.05, Z + 1], [X + s * 3.6, 3.05, Z + 1], [X + s * 3.6, 3.05, Z + 2.2], [X + s * 2.2, 3.05, Z + 2.2])} fill="#cfd9e0" stroke={C.ink} strokeWidth={ew} />}
+      {/* garage: gable end, street side with the door, then its roof */}
       <polygon points={poly(...f.polys[3])} fill={garFill} stroke={C.ink} strokeWidth={ew} />
-      {near && <Grain at={endG} u0={0} u1={GD} y0={0} y1={3} line={garLine} z={Z} />}
+      {near && <Grain at={endG} u0={0} u1={GD} y0={0} top={(v) => GE + (GR - GE) * (1 - Math.abs(v - GD / 2) / (GD / 2))} line={garLine} z={Z} />}
       <polygon points={poly(...f.polys[3])} fill="#000" opacity="0.06" />
       <Win at={endG} u0={1.2} u1={5.2} y0={1.8} y1={2.5} frame={frame} panes={3} detail={near} />
       <polygon points={poly(...f.polys[4])} fill={garFill} stroke={C.ink} strokeWidth={ew} />
-      {near && <Grain at={wallG} u0={0} u1={GL} y0={0} y1={3} line={garLine} z={Z + GL / 2} />}
+      {near && <Grain at={wallG} u0={0} u1={GL} y0={0} y1={GE} line={garLine} z={Z + GL / 2} />}
       <polygon points={poly(wallG(0.3, 0), wallG(2.9, 0), wallG(2.9, 2.4), wallG(0.3, 2.4))} fill={frame} />
-      <polygon points={poly(wallG(0.4, 0), wallG(2.8, 0), wallG(2.8, 2.3), wallG(0.4, 2.3))} fill={st.main === 'charred' || st.garage === 'charred' ? '#b28462' : '#5a4f49'} />
+      <polygon points={poly(wallG(0.4, 0), wallG(2.8, 0), wallG(2.8, 2.3), wallG(0.4, 2.3))} fill="#4a3c33" />
       {near && <Grain at={wallG} u0={0.4} u1={2.8} y0={0} y1={2.3} line="#000" dir="h" z={Z + 1.6} />}
-      <polyline points={poly([X, 3, Z + GL], [X, 3, Z], [X + s * GD, 3, Z])} fill="none" stroke={C.ink} strokeWidth={cap} />
+      <polyline points={poly(endG(GD / 2, GR + 0.1), endG(GD + O, GE - O * slopeG))} fill="none" stroke={C.roofEdge} strokeWidth={cap * 1.4} strokeLinecap="round" />
+      <polygon points={poly(...f.polys[5])} fill={C.roof} stroke={C.roofEdge} strokeWidth={cap * 0.8} />
+      {near && <path d={segs([0.55, 1.1, 1.65, 2.2, 2.75].map((v) => [[X + s * v, GE + slopeG * v + 0.02, Z - O], [X + s * v, GE + slopeG * v + 0.02, Z + GL]]))} stroke={C.roofLine} strokeWidth={ew} />}
 
       <LotFence s={s} Z={Z} />
       {Z > 4 && <Mailbox s={s} z={Z - 0.7} up={clamp((SCAN_FAR - SCAN_LEN * 0.72 - Z + 0.6) / 1.2, 0, 1)} />}
@@ -437,7 +450,7 @@ export function frame(t) {
   // and is held inside the picture so it never slides off the edge.
   const tags = houses.map(({ h, Z }) => {
     const p = (SCAN_FAR - Z) / SCAN_LEN;
-    const scale = 1.15 * pop(clamp(p, 0, 1), 0.72, 0.2) * clamp((Z - 8) / 2.5, 0, 1);
+    const scale = TAG_SIZE * pop(clamp(p, 0, 1), 0.72, 0.2) * clamp((Z - 8) / 2.5, 0, 1);
     if (scale <= 0.01) return null;
     let [tx, ty] = proj(h.side * (HOUSE_X + 1.2), h.st.H + 0.9, Z + GL);
     tx = clamp(tx, 80, 720); ty = clamp(ty, 62, 400);

@@ -37,7 +37,7 @@
   -webkit-mask-composite: source-in; mask-composite: intersect; }
 
 /* The suburb scene has no card: no shadow, outline or fill, so nothing marks where it starts. */
-.scene--stack { background: none; box-shadow: none; border-radius: 0; width: min(88%, 760px); }
+.scene--stack { background: none; box-shadow: none; border-radius: 0; width: min(80%, 700px); }
 @media (max-width: 900px) { .scene--stack { width: 100%; } }
 /* only the sky's top corners arch away into the page; the houses, street, sides and price tags stay solid */
 .scene--stack > :not(.scene__tags) {
