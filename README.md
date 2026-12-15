@@ -39,18 +39,23 @@ npm run dev                             # second terminal; /api is proxied to :8
 
 Then open http://localhost:5173/__auth/login once to sign in.
 
-## Deploy (Cloudflare Pages)
+## Deploy (Cloudflare Pages, from GitHub)
 
-```sh
-npx wrangler login
-npm run deploy                          # first run creates the comps-app Pages project
-npx wrangler pages secret put DEMO_PASSWORD --project-name comps-app
-npm run deploy                          # again, so the secrets take effect
-```
+Every push to `main` builds and deploys automatically. One-time setup in the Cloudflare dashboard:
+
+1. **Workers & Pages → Create → Pages → Connect to Git**, pick `thomtrinh/akin`.
+   Create it this way, not with `wrangler pages deploy`: a project created by direct upload
+   can never be connected to Git afterwards.
+2. Project name `akin` (must match `name` in `wrangler.toml`). Production branch `main`.
+   Framework preset none; build command `npm run build`; output directory `dist`.
+   Node comes from `.node-version`.
+3. Before the first build finishes, add the **secret** `DEMO_PASSWORD` under
+   Settings → Variables and Secrets (Production and Preview). Without it the site refuses every request.
+   Then retry the deployment so it picks the secret up.
+4. Custom domains → add `demo.thomastrinh.dev`.
 
 Production builds currently use sample data (`.env.production`). To switch to live data, set
-`VITE_DATA_SOURCE=live` there and add the `RENTCAST_API_KEY` secret. Add the custom domain
-demo.thomastrinh.dev under the Pages project's Custom domains.
+`VITE_DATA_SOURCE=live` there and add the `RENTCAST_API_KEY` secret.
 
 ## Code map
 

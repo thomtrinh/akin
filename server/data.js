@@ -98,7 +98,7 @@ export async function searchAddresses(ctx, query, near) {
   if (near) Object.assign(params, { lat: near.lat, lon: near.lng });
   const url = new URL(PHOTON);
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, String(v));
-  const data = await cachedGet(ctx, url.toString(), { 'user-agent': 'comps-app (property comps prototype)' }, 7 * DAY);
+  const data = await cachedGet(ctx, url.toString(), { 'user-agent': 'akin (property comps prototype)' }, 7 * DAY);
 
   const seen = new Set();
   const out = [];
