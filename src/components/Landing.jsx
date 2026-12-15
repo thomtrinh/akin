@@ -4,7 +4,6 @@ import { isLive } from '../data/provider.js';
 import { sampleProperties } from '../data/sampleProperties.js';
 import { moneyShort } from '../lib/format.js';
 
-const byId = Object.fromEntries(sampleProperties.map((p) => [p.id, p]));
 
 function Logo({ invert = false }) {
   return (
@@ -25,77 +24,122 @@ function Hint({ onOpen }) {
   );
 }
 
-/* ---------- The isometric block: 3 × 3 houses, yours in the middle ---------- */
-const COS = Math.cos(Math.PI / 6), SIN = 0.5, U = 26;
-const iso = (x, y, z) => [(x - y) * COS * U, (x + y) * SIN * U - z * U];
-const pts = (...p) => p.map((q) => iso(...q).map((n) => n.toFixed(1)).join(',')).join(' ');
+/* ---------- The radar: a street map around your home, with a sweep that finds the sales ---------- */
+const SWEEP_S = 7; // seconds per turn of the sweep; every comp lights up once per turn
+const TILT = (-14 * Math.PI) / 180; // the street grid is turned a little, like a real map
+const rot = ([x, y]) => [x * Math.cos(TILT) - y * Math.sin(TILT), x * Math.sin(TILT) + y * Math.cos(TILT)];
 
-function House({ x, y, w = 2.2, d = 2.2, h = 1.6, r = 0.9, subject }) {
-  const top = h, ridge = h + r, my = y + d / 2;
+/** Builds the map once: blocks of buildings on a tilted grid, yours in the middle, comps spread around. */
+function buildMap() {
+  const BW = 124, BH = 88, ROAD = 16, rnd = (i) => ((Math.sin(i * 12.9898) * 43758.5453) % 1 + 1) % 1;
+  const blocks = [], homes = [];
+  let i = 0;
+  for (let by = -5; by <= 4; by++)
+    for (let bx = -4; bx <= 3; bx++) {
+      const x0 = bx * BW + ROAD / 2, y0 = by * BH + ROAD / 2, w = BW - ROAD, h = BH - ROAD;
+      const park = (bx === -3 && by === 1) || (bx === 2 && by === -3);
+      blocks.push({ x: x0, y: y0, w, h, park });
+      if (park) continue;
+      for (let row = 0; row < 2; row++)
+        for (let col = 0; col < 4; col++) {
+          const lw = w / 4, lh = h / 2, k = i++;
+          const bwid = lw - 7 - rnd(k) * 5, bhgt = lh - 9 - rnd(k + 99) * 6;
+          homes.push({ x: x0 + col * lw + (lw - bwid) / 2, y: y0 + row * lh + (row ? lh - bhgt - 3 : 3), w: bwid, h: bhgt });
+        }
+    }
+  // Shift so the home nearest the middle sits exactly at (0, 0): that one is yours.
+  const centre = (b) => [b.x + b.w / 2, b.y + b.h / 2];
+  const you = homes.reduce((a, b) => (Math.hypot(...centre(b)) < Math.hypot(...centre(a)) ? b : a));
+  const [dx, dy] = centre(you);
+  for (const b of [...blocks, ...homes]) { b.x -= dx; b.y -= dy; }
+  // On screen, after the tilt: how far each home is, and where the sweep (clockwise from 12 o'clock) meets it.
+  for (const b of homes) {
+    const [sx, sy] = rot(centre(b));
+    Object.assign(b, { sx, sy, dist: Math.hypot(sx, sy), angle: ((Math.atan2(sx, -sy) * 180) / Math.PI + 360) % 360 });
+  }
+  // One comp in each tenth of the circle, alternating near and far.
+  // PIN(live-data): the prices are sample sales. With real data, use recent sales from a showcase area.
+  const prices = sampleProperties.filter((p) => p.status === 'sold').map((p) => p.price);
+  const comps = [];
+  for (let bin = 0; bin < 10; bin++) {
+    const want = bin % 2 ? 205 : 120;
+    const pick = homes
+      .filter((b) => b.angle >= bin * 36 + 6 && b.angle < bin * 36 + 30 && b.dist > 70 && b.dist < 250)
+      .sort((a, b) => Math.abs(a.dist - want) - Math.abs(b.dist - want))[0];
+    if (pick) comps.push(Object.assign(pick, { comp: true, price: prices[bin % prices.length], delay: (pick.angle / 360) * SWEEP_S }));
+  }
+  return { blocks, homes, you, comps };
+}
+
+function Radar() {
+  const { blocks, homes, you, comps } = useMemo(buildMap, []);
+  const deg = (TILT * 180) / Math.PI;
   return (
-    <g className={`iso ${subject ? 'iso--subject' : ''}`}>
-      <polygon className="iso__lot" points={pts([x - 0.35, y - 0.35, 0], [x + w + 0.35, y - 0.35, 0], [x + w + 0.35, y + d + 0.35, 0], [x - 0.35, y + d + 0.35, 0])} />
-      <polygon className="iso__roof-back" points={pts([x, y, top], [x + w, y, top], [x + w, my, ridge], [x, my, ridge])} />
-      <polygon className="iso__wall-r" points={pts([x + w, y, 0], [x + w, y + d, 0], [x + w, y + d, top], [x + w, my, ridge], [x + w, y, top])} />
-      <polygon className="iso__wall-l" points={pts([x, y + d, 0], [x + w, y + d, 0], [x + w, y + d, top], [x, y + d, top])} />
-      <polygon className="iso__win" points={pts([x + w * 0.18, y + d, top * 0.4], [x + w * 0.42, y + d, top * 0.4], [x + w * 0.42, y + d, top * 0.72], [x + w * 0.18, y + d, top * 0.72])} />
-      <polygon className="iso__door" points={pts([x + w * 0.58, y + d, 0], [x + w * 0.78, y + d, 0], [x + w * 0.78, y + d, top * 0.6], [x + w * 0.58, y + d, top * 0.6])} />
-      <polygon className="iso__roof" points={pts([x, y + d, top], [x + w, y + d, top], [x + w, my, ridge], [x, my, ridge])} />
-    </g>
+    <div className="radar" style={{ '--sweep': `${SWEEP_S}s` }}>
+      <svg viewBox="-300 -300 600 600">
+        <defs>
+          <radialGradient id="radar-fade">
+            <stop offset="0.55" stopColor="#fff" />
+            <stop offset="1" stopColor="#000" />
+          </radialGradient>
+          <mask id="radar-mask"><circle r="300" fill="url(#radar-fade)" /></mask>
+        </defs>
+        <g mask="url(#radar-mask)">
+          <rect className="radar__ground" x="-300" y="-300" width="600" height="600" />
+          <g transform={`rotate(${deg})`}>
+            {blocks.map((b, i) => <rect key={i} className={b.park ? 'radar__park' : 'radar__block'} x={b.x} y={b.y} width={b.w} height={b.h} rx="5" />)}
+            {homes.map((b, i) => (
+              <rect
+                key={i}
+                className={b === you ? 'radar__you' : b.comp ? 'radar__comp' : 'radar__home'}
+                style={b.comp ? { animationDelay: `${b.delay}s` } : undefined}
+                x={b.x} y={b.y} width={b.w} height={b.h} rx="2.5"
+              />
+            ))}
+          </g>
+        </g>
+        {[90, 180, 270].map((r, i) => (
+          <g key={r} className="radar__ring">
+            <circle r={r} />
+            <text x={r * 0.71 + 6} y={-r * 0.71 - 6}>{['0.5 mi', '1 mi', '1.5 mi'][i]}</text>
+          </g>
+        ))}
+        <circle className="radar__ping" r="270" />
+        <circle className="radar__ping radar__ping--late" r="270" />
+        {comps.map((c, i) => (
+          <g key={i} transform={`translate(${c.sx.toFixed(1)} ${c.sy.toFixed(1)})`}>
+            <circle className="radar__burst" r="22" style={{ animationDelay: `${c.delay}s` }} />
+            <g className="radar__tag" style={{ animationDelay: `${c.delay}s` }}>
+              <rect x="-33" y="-40" width="66" height="26" rx="13" />
+              <path d="M-5 -14.5 L0 -8 L5 -14.5 Z" />
+              <text y="-22" textAnchor="middle">{moneyShort(c.price)}</text>
+            </g>
+          </g>
+        ))}
+        <g className="radar__yours">
+          <circle className="radar__halo" r="16" />
+          <rect x="-36" y="-48" width="72" height="28" rx="14" />
+          <path d="M-5 -20.5 L0 -14 L5 -20.5 Z" />
+          <text y="-29" textAnchor="middle">★ Yours</text>
+        </g>
+      </svg>
+      <div className="radar__sweep" />
+    </div>
   );
 }
 
-function Tag({ x, y, z, text, delay, subject }) {
-  const [sx, sy] = iso(x, y, z);
-  const w = text.length * 7.4 + 18;
-  return (
-    <g className={`iso-tag ${subject ? 'iso-tag--subject' : ''}`} style={{ '--delay': `${delay}s` }} transform={`translate(${sx.toFixed(1)} ${sy.toFixed(1)})`}>
-      <rect x={-w / 2} y={-34} width={w} height={24} rx={12} />
-      <path d="M-5 -10.5 L0 -4 L5 -10.5 Z" />
-      <text x="0" y="-17.5" textAnchor="middle">{text}</text>
-    </g>
-  );
-}
-
-/** The landing page: the pitch and search, beside an isometric block of houses with your home in red. */
+/** The landing page: the pitch and search, beside a radar that finds sales around your home. */
 function BlocksLanding({ onOpen }) {
-  // PIN(live-data): the neighbors' price tags are sample homes. With real data, use recent sales
-  // from a showcase area, or keep them as illustration.
-  const lots = useMemo(() => {
-    const prices = [byId.p02, byId.p15, byId.p17, byId.p10, byId.p03, byId.p14, byId.p05, byId.p11];
-    const out = [];
-    let k = 0;
-    for (let gy = 0; gy < 3; gy++)
-      for (let gx = 0; gx < 3; gx++) {
-        const subject = gx === 1 && gy === 1;
-        const h = [1.5, 1.9, 1.4, 1.7, 1.6, 2.1, 1.3, 1.8, 1.5][gy * 3 + gx];
-        out.push({ x: gx * 3.6, y: gy * 3.6, h, subject, p: subject ? null : prices[k++] });
-      }
-    return out.sort((a, b) => a.x + a.y - (b.x + b.y));
-  }, []);
-  const [minX, minY] = [-11.5 * COS * U, -4.2 * U];
   return (
     <main className="landing">
       <section className="landing__pitch">
         <Logo />
-        <h1>Which property are you <em>pricing</em>?</h1>
-        <p className="landing__lede">See what homes akin to yours sold for.</p>
+        <h1>See what homes <em>akin</em> to yours sold for.</h1>
         <SearchBar onSelect={onOpen} autoFocus />
         <Hint onOpen={onOpen} />
       </section>
       <section className="landing__scene" aria-hidden="true">
-        <svg viewBox={`${minX} ${minY} ${23 * COS * U} ${15.5 * U}`}>
-          {lots.map((l) => <House key={`${l.x}-${l.y}`} x={l.x} y={l.y} h={l.h} subject={l.subject} />)}
-          {lots.map((l, i) => (
-            <Tag
-              key={`t${l.x}-${l.y}`}
-              x={l.x + 2.2} y={l.y + 1.1} z={l.h + 0.9}
-              text={l.subject ? '★ Yours' : moneyShort(l.p.price)}
-              subject={l.subject}
-              delay={0.25 + i * 0.12}
-            />
-          ))}
-        </svg>
+        <Radar />
       </section>
     </main>
   );

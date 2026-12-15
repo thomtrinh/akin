@@ -49,34 +49,52 @@ a:hover { color: var(--brand); }
 .wordmark img { display: block; height: 44px; width: auto; }
 .wordmark--invert img { filter: brightness(0) invert(1); }
 .nowrap { white-space: nowrap; }
-/* Landing: the pitch and search on the left, an isometric block of houses with prices on the right. */
+/* Landing: the pitch and search on the left, a radar finding sales around your home on the right. */
 .landing { min-height: 100%; display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); align-items: center; gap: 24px; padding: 40px clamp(20px, 5vw, 80px); border-top: 5px solid var(--brand);
   background: radial-gradient(60rem 40rem at 75% 50%, #fff, transparent 70%), #f3eee9; }
 .landing__pitch { max-width: 540px; justify-self: end; width: 100%; }
 .landing h1 { font-size: clamp(2.3rem, 4.4vw, 3.8rem); line-height: 1.02; letter-spacing: -0.04em; text-wrap: balance; }
 .landing h1 em { font-style: normal; color: var(--brand); }
-.landing__lede { margin: 16px 0 28px; font-size: 1.15rem; color: var(--muted); }
-.landing__scene svg { width: 100%; height: auto; max-height: 80vh; overflow: visible; }
-.iso__lot { fill: #e6dfd8; }
-.iso__wall-l { fill: #ffffff; }
-.iso__wall-r { fill: #e9e2dc; }
-.iso__roof { fill: #4a4144; }
-.iso__roof-back { fill: #3a3235; }
-.iso__win { fill: #cfe0ea; }
-.iso__door { fill: #8a7d77; }
-.iso--subject .iso__lot { fill: #f6cfd3; }
-.iso--subject .iso__wall-l { fill: #e8404f; }
-.iso--subject .iso__wall-r { fill: #c42537; }
-.iso--subject .iso__roof { fill: #8e1424; }
-.iso--subject .iso__roof-back { fill: #72101c; }
-.iso--subject .iso__win { fill: #ffe2b8; }
-.iso--subject .iso__door { fill: #72101c; }
-.iso-tag { opacity: 0; animation: iso-pop 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) forwards, iso-bob 4s ease-in-out infinite; animation-delay: var(--delay), calc(var(--delay) + 0.5s); }
-.iso-tag rect, .iso-tag path { fill: var(--sold); }
-.iso-tag text { fill: #fff; font: 700 12px var(--font); }
-.iso-tag--subject rect, .iso-tag--subject path { fill: var(--brand); }
-@keyframes iso-pop { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
+.landing h1 { margin-bottom: 32px; }
+/* The radar: a tilted street map fading at the edges, rings, a sweep, and sales that light up as it passes. */
+.landing__scene { display: grid; place-items: center; }
+.radar { position: relative; width: min(100%, 640px, 82vh); aspect-ratio: 1; }
+.radar svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.radar__ground { fill: #efe9e3; }
+.radar__block { fill: #f8f5f2; }
+.radar__park { fill: #dfe9dc; }
+.radar__home { fill: #e2d9d1; }
+.radar__comp { fill: #e2d9d1; animation: comp-lit var(--sweep) linear infinite; }
+.radar__you { fill: var(--brand); }
+.radar__ring circle { fill: none; stroke: rgba(212, 42, 60, 0.28); stroke-dasharray: 3 6; }
+.radar__ring text { fill: var(--brand-ink); font: 600 11px var(--font); opacity: 0.7; }
+.radar__ping { fill: none; stroke: var(--brand); stroke-width: 2; transform-box: fill-box; transform-origin: center; animation: ping calc(var(--sweep) / 2) cubic-bezier(0.2, 0.6, 0.3, 1) infinite; }
+.radar__ping--late { animation-delay: calc(var(--sweep) / -4); }
+.radar__sweep {
+  position: absolute; inset: 5%; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(from 0deg, transparent 0 290deg, rgba(212, 42, 60, 0) 290deg, rgba(212, 42, 60, 0.26) 358deg, rgba(212, 42, 60, 0.85) 360deg);
+  -webkit-mask: radial-gradient(circle, #000 0 98%, transparent 100%); mask: radial-gradient(circle, #000 0 98%, transparent 100%);
+  animation: sweep var(--sweep) linear infinite;
+}
+.radar__burst { fill: none; stroke: var(--sold); stroke-width: 2; opacity: 0; transform-box: fill-box; transform-origin: center; animation: burst var(--sweep) ease-out infinite; }
+.radar__tag { opacity: 0; transform-box: fill-box; transform-origin: 50% 100%; animation: tag-pop var(--sweep) ease-out infinite; }
+.radar__tag rect, .radar__tag path { fill: var(--sold); }
+.radar__tag text, .radar__yours text { fill: #fff; font: 700 13px var(--font); }
+.radar__yours { animation: iso-bob 4s ease-in-out infinite; }
+.radar__yours rect, .radar__yours path { fill: var(--brand); }
+.radar__halo { fill: rgba(212, 42, 60, 0.25); transform-box: fill-box; transform-origin: center; animation: halo 2s ease-out infinite; }
+@keyframes sweep { to { transform: rotate(360deg); } }
+@keyframes ping { from { transform: scale(0.06); opacity: 0.55; } to { transform: scale(1); opacity: 0; } }
+@keyframes comp-lit { 0% { fill: var(--sold); } 30% { fill: #8fb9a6; } 70%, 100% { fill: #e2d9d1; } }
+@keyframes burst { 0% { transform: scale(0.3); opacity: 0.9; } 18%, 100% { transform: scale(1.6); opacity: 0; } }
+@keyframes tag-pop { 0% { opacity: 0; transform: translateY(6px) scale(0.7); } 5% { opacity: 1; transform: none; } 48% { opacity: 1; transform: none; } 56%, 100% { opacity: 0; transform: translateY(-4px); } }
+@keyframes halo { from { transform: scale(0.6); opacity: 1; } to { transform: scale(2.4); opacity: 0; } }
 @keyframes iso-bob { 50% { translate: 0 -4px; } }
+@media (prefers-reduced-motion: reduce) {
+  .radar__sweep, .radar__ping, .radar__burst, .radar__halo { display: none; }
+  .radar__comp, .radar__tag, .radar__yours { animation: none; opacity: 1; }
+  .radar__comp { fill: var(--sold); }
+}
 
 @media (max-width: 900px) {
   .landing { grid-template-columns: 1fr; }
@@ -440,5 +458,5 @@ a:hover { color: var(--brand); }
   * { transition: none !important; scroll-behavior: auto !important; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .landing-red__rings span, .iso-tag { animation: none; opacity: 1; }
+  .landing-red__rings span { animation: none; opacity: 1; }
 }
