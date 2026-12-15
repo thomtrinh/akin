@@ -50,7 +50,9 @@ a:hover { color: var(--brand); }
 .wordmark--invert img { filter: brightness(0) invert(1); }
 .nowrap { white-space: nowrap; }
 /* Landing: the pitch and search on the left, a radar finding sales around your home on the right. */
-.landing { min-height: 100%; display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); align-items: center; gap: 24px; padding: 40px clamp(20px, 5vw, 80px); border-top: 5px solid var(--brand);
+.landing { min-height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: center; gap: 24px clamp(40px, 5vw, 80px);
+  /* the content is at most 1360px wide and centred; the picture is a little wider than the pitch, but the search stays the first thing seen */
+  padding: 40px max(clamp(20px, 5vw, 80px), (100% - 1360px) / 2); border-top: 5px solid var(--brand);
   background: radial-gradient(60rem 40rem at 75% 50%, #fff, transparent 70%), #f3eee9; }
 .landing__pitch { max-width: 540px; justify-self: end; width: 100%; }
 .landing h1 { font-size: clamp(2.3rem, 4.4vw, 3.8rem); line-height: 1.02; letter-spacing: -0.04em; text-wrap: balance; }
@@ -60,6 +62,8 @@ a:hover { color: var(--brand); }
 .landing--band .landing__lede { margin-inline: auto; }
 /* The radar: a tilted street map fading at the edges, rings, a sweep, and sales that light up as it passes. */
 .landing__scene { display: grid; place-items: center; }
+/* beside the pitch, the picture fills its column, so the pair sits together in the middle of the page */
+@media (min-width: 901px) { .landing__scene .scene--stack { width: 100%; } }
 .radar { position: relative; width: min(100%, 640px, 82vh); aspect-ratio: 1; }
 .radar svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .radar__ground { fill: #efe9e3; }

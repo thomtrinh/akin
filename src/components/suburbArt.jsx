@@ -8,8 +8,8 @@ import { moneyShort } from '../lib/format.js';
  * PIN(live-data): the prices are sample sales.
  *
  * Built to stay smooth: everything that never moves (sky, sun, lawn, road, sidewalks) is a separate
- * picture that is drawn once; the moving picture on top has no blur filters, and far houses skip
- * their fine detail.
+ * picture that is drawn once; the moving picture on top has no blur filters, far houses skip
+ * their fine detail, and each part of a passing house stops being drawn once it is out of the picture.
  */
 
 /* ---------- Camera: a point (x across, y up, z ahead) in metres maps to the 800 × 460 picture ---------- */
@@ -39,6 +39,16 @@ const shapes = (list) => list.map((pts) => `M${pts.map(pt).join('L')}Z`).join(''
 const SPEED = 8.5; // metres per second: an easy glide
 const GAP = 7; // metres between one house and the next (they alternate sides, so 14 m along each side)
 const SPAN = 8 * GAP; // the street repeats after this many metres
+/**
+ * A lot stays on the street until its fence has gone out of the picture, this many metres behind the
+ * camera, and only then moves to the far end. Its house leaves the picture sooner, part by part.
+ */
+const PASSED = -7;
+const FAR_END = PASSED + SPAN;
+/** No part of a house shows closer than this (metres ahead): the edge of the picture cuts it off. */
+const NEAREST = 5;
+/** Nor any fence closer than this, so fences are cut short here. */
+const FENCE_NEAREST = 4;
 const SCAN_FAR = 30, SCAN_LEN = 9; // a house is scanned while it is this far ahead (metres)
 /** Price tag size in picture units; the picture is shown at 80% of its column, so this keeps tags at their earlier on-screen size. */
 const TAG_SIZE = 1.15 * (88 / 80);
@@ -167,7 +177,7 @@ function Win({ at, u0, u1, y0, y1, frame, panes = 1, detail }) {
     out.push(<polygon key="r" points={poly(q(u0 + w * 0.15, y1 - f), q(u0 + w * 0.42, y1 - f), q(u0 + w * 0.12, y0 + h * 0.25), q(u0 + f, y0 + h * 0.25), q(u0 + f, y1 - h * 0.35))} fill="#fff" opacity="0.28" />);
     const list = [];
     for (let k = 1; k < panes; k++) { const u = u0 + (w * k) / panes; list.push([q(u, y0 + f), q(u, y1 - f)]); }
-    if (list.length) out.push(<path key="m" d={segs(list)} stroke={frame} strokeWidth={Math.max(1, (0.08 * F) / depth(y0, at(u0, y0)[2]))} />);
+    if (list.length) out.push(<path key="m" d={segs(list)} stroke={frame} strokeWidth={Math.max(1, (0.08 * F) / depth(y0, Math.max(at(u0, y0)[2], NEAREST)))} />);
   }
   return <g>{out}</g>;
 }
@@ -177,7 +187,7 @@ function Grain({ at, u0, u1, y0, y1, top, line, dir = 'v', z }) {
   const list = [];
   if (dir === 'v') for (let u = u0 + 0.28; u < u1 - 0.05; u += 0.28) list.push([at(u, y0), at(u, top ? top(u) : y1)]);
   else for (let y = y0 + 0.3; y < y1 - 0.05; y += 0.3) list.push([at(u0, y), at(u1, y)]);
-  return <path d={segs(list)} stroke={line} strokeWidth={Math.max(0.5, (0.04 * F) / z)} />;
+  return <path d={segs(list)} stroke={line} strokeWidth={Math.max(0.5, (0.04 * F) / Math.max(z, NEAREST))} />;
 }
 
 /** The outline of each visible face of a house, in drawing order (far to near). */
@@ -249,15 +259,20 @@ const PICKET = { w: 0.09, step: 0.16, h: 1.0, tip: 0.09 };
  * A picket fence along a line: `at(a, y)` gives the world point `a` metres along it at height `y`.
  * Rails first (behind), then the pickets with pointed tops, each drawn as one path.
  */
-function Fence({ at, runs, z }) {
+function Fence({ at, runs, z, from = -Infinity }) {
   const rails = [], pickets = [];
   for (const [a0, a1] of runs) {
-    for (const y of [0.28, 0.72]) rails.push([at(a0, y), at(a1, y), at(a1, y + 0.07), at(a0, y + 0.07)]);
-    for (let a = a0; a + PICKET.w <= a1 + 1e-6; a += PICKET.step) {
+    if (a1 <= from) continue; // the part before `from` is out of the picture
+    const r0 = Math.max(a0, from);
+    for (const y of [0.28, 0.72]) rails.push([at(r0, y), at(a1, y), at(a1, y + 0.07), at(r0, y + 0.07)]);
+    // pickets keep their places along the run as it is cut short
+    const first = a0 + Math.max(0, Math.ceil((from - PICKET.w - a0) / PICKET.step)) * PICKET.step;
+    for (let a = first; a + PICKET.w <= a1 + 1e-6; a += PICKET.step) {
       const b = a + PICKET.w;
       pickets.push([at(a, 0), at(b, 0), at(b, PICKET.h), at((a + b) / 2, PICKET.h + PICKET.tip), at(a, PICKET.h)]);
     }
   }
+  if (!rails.length) return null;
   const ew = Math.max(0.4, (0.02 * F) / z);
   return (
     <g strokeLinejoin="round">
@@ -270,8 +285,8 @@ function Fence({ at, runs, z }) {
 function LotFence({ s, Z }) {
   return (
     <g>
-      <Fence at={(v, y) => [s * v, y, Z - 3]} runs={[[FENCE_X, 18.5]]} z={Math.max(1, Z - 3)} />
-      <Fence at={(u, y) => [s * FENCE_X, y, Z + u]} runs={[[-3, 0.1], [3.1, 3.6], [5.0, 11]]} z={Z + 4} />
+      {Z > 6.8 && <Fence at={(v, y) => [s * v, y, Z - 3]} runs={[[FENCE_X, 18.5]]} z={Math.max(1, Z - 3)} />}
+      <Fence at={(u, y) => [s * FENCE_X, y, Z + u]} runs={[[-3, 0.1], [3.1, 3.6], [5.0, 11]]} z={Math.max(Z + 4, FENCE_NEAREST)} from={FENCE_NEAREST - Z} />
     </g>
   );
 }
@@ -283,8 +298,15 @@ function House({ h, Z, scanP }) {
   const near = Z < SCAN_FAR + 2; // fine detail only where it can be seen
   const zMid = Z + D / 2;
   const [mainFill, mainLine] = WOOD[st.main], [garFill, garLine] = WOOD[st.garage];
-  const ew = Math.max(0.5, (0.035 * F) / Z), cap = Math.max(1.2, (0.12 * F) / Z);
-  const fog = clamp((SPAN + 2 - Z) / 8, 0, 1); // fades in far away; stays solid as it passes
+  const zl = Math.max(Z, NEAREST); // line weights: as thick as the nearest part that can show
+  const ew = Math.max(0.5, (0.035 * F) / zl), cap = Math.max(1.2, (0.12 * F) / zl);
+  const fog = clamp((FAR_END - Z) / 8, 0, 1); // fades in far away; stays solid as it passes
+  // A passing house goes out of the side of the picture a part at a time (measured with `proj`,
+  // with half a metre to spare); each part is skipped once it is gone.
+  const show = {
+    drive: Z > 2, garage: Z > 1.2, end: Z > 1.6, entry: Z > 0, porch: Z > -2,
+    wall: Z > -3.2, planter: Z > -3.8, roof: Z > -4,
+  };
   const frame = st.frame;
   const doorU0 = GL + 0.6, doorU1 = GL + 1.6;
   const shrubs = [];
@@ -292,13 +314,14 @@ function House({ h, Z, scanP }) {
   return (
     <g opacity={fog < 1 ? fog : undefined} strokeLinejoin="round">
       {/* ground: driveway, path */}
-      <polygon points={poly([s * CURB, 0, Z + 0.3], [X, 0, Z + 0.3], [X, 0, Z + 2.9], [s * CURB, 0, Z + 2.9])} fill={C.drive} />
-      {near && <path d={segs([[[s * WALK0, 0, Z + 0.3], [s * WALK0, 0, Z + 2.9]], [[s * WALK1, 0, Z + 0.3], [s * WALK1, 0, Z + 2.9]], [[s * CURB, 0, Z + 1.6], [X, 0, Z + 1.6]]])} stroke={C.joint} strokeWidth={ew} />}
-      {near && [6.3, 7.1, 7.9].map((x) => (
+      {show.drive && <polygon points={poly([s * CURB, 0, Z + 0.3], [X, 0, Z + 0.3], [X, 0, Z + 2.9], [s * CURB, 0, Z + 2.9])} fill={C.drive} />}
+      {near && show.drive && <path d={segs([[[s * WALK0, 0, Z + 0.3], [s * WALK0, 0, Z + 2.9]], [[s * WALK1, 0, Z + 0.3], [s * WALK1, 0, Z + 2.9]], [[s * CURB, 0, Z + 1.6], [X, 0, Z + 1.6]]])} stroke={C.joint} strokeWidth={ew} />}
+      {near && show.entry && [6.3, 7.1, 7.9].map((x) => (
         <polygon key={x} points={poly([s * x, 0, Z + doorU0], [s * (x + 0.55), 0, Z + doorU0], [s * (x + 0.55), 0, Z + doorU1], [s * x, 0, Z + doorU1])} fill={C.walk} />
       ))}
 
       {/* main block: the end that shows above and beside the garage */}
+      {show.end && (<>
       <polygon points={poly(...f.polys[0])} fill={mainFill} stroke={C.ink} strokeWidth={ew} />
       {near && <Grain at={endM} u0={0} u1={W} y0={0} top={gable} line={mainLine} z={Z + GL} />}
       <polygon points={poly(...f.polys[0])} fill="#000" opacity="0.06" />
@@ -308,8 +331,10 @@ function House({ h, Z, scanP }) {
       <Win at={endM} u0={W / 2 - 0.55} u1={W / 2 + 0.55} y0={EAVE + 0.45} y1={EAVE + 1.35} frame={frame} panes={1} detail={near} />
       {/* the far rake of the roof, seen against the sky */}
       <polyline points={poly(endM(W / 2, RIDGE + 0.1), endM(W + O, EAVE - O * slopeM))} fill="none" stroke={C.roofEdge} strokeWidth={cap * 1.6} strokeLinecap="round" />
+      </>)}
 
       {/* main block: the street side with the entry */}
+      {show.wall && (<>
       <polygon points={poly(...f.polys[1])} fill={mainFill} stroke={C.ink} strokeWidth={ew} />
       {near && <Grain at={wallM} u0={GL} u1={D} y0={0} y1={topM(0)} line={mainLine} z={zMid} />}
       {st.upper === 'ribbon'
@@ -321,7 +346,9 @@ function House({ h, Z, scanP }) {
           </g>
         )}
       <Win at={wallM} u0={GL + 2.3} u1={D - 0.35} y0={0.35} y1={2.7} frame={frame} panes={3} detail={near} />
+      </>)}
       {/* entry: door, sidelight, light, canopy */}
+      {show.entry && (<>
       <polygon points={poly(wallM(doorU0, 0), wallM(doorU1, 0), wallM(doorU1, 2.4), wallM(doorU0, 2.4))} fill={st.door} stroke={frame} strokeWidth={cap * 0.6} />
       {near && <Win at={wallM} u0={doorU1 + 0.05} u1={doorU1 + 0.45} y0={0} y1={2.4} frame={frame} />}
       {near && (() => {
@@ -335,9 +362,13 @@ function House({ h, Z, scanP }) {
           </g>
         );
       })()}
+      </>)}
+      {show.porch && (<>
       <polygon points={poly(wallM(GL + 0.2, 2.75), wallM(GL + 2.2, 2.75), [X - s * 1.4, 2.75, Z + GL + 2.2], [X - s * 1.4, 2.75, Z + GL + 0.2])} fill={C.ink} />
       <polygon points={poly([X - s * 1.4, 2.75, Z + GL + 0.2], [X - s * 1.4, 2.75, Z + GL + 2.2], [X - s * 1.4, 2.6, Z + GL + 2.2], [X - s * 1.4, 2.6, Z + GL + 0.2])} fill="#1d1a1c" />
+      </>)}
       {/* main roof: the street-facing slope, shingle courses, and solar panels on some houses */}
+      {show.roof && (<>
       <polygon points={poly(...f.polys[2])} fill={C.roof} stroke={C.roofEdge} strokeWidth={cap * 0.8} />
       {near && <path d={segs([0.55, 1.1, 1.65, 2.2, 2.75, 3.3, 3.85].map((v) => [[X + s * v, EAVE + slopeM * v + 0.02, Z + GL - O], [X + s * v, EAVE + slopeM * v + 0.02, Z + D + O]]))} stroke={C.roofLine} strokeWidth={ew} />}
       {near && h.i % 3 !== 1 && (() => {
@@ -349,8 +380,9 @@ function House({ h, Z, scanP }) {
         }
         return <g fill="#2f3d52" stroke="#8a9bb0" strokeWidth={ew}>{cells.map((c, k) => <polygon key={k} points={c} />)}</g>;
       })()}
+      </>)}
       {/* planter with shrubs along the big window */}
-      {near && (
+      {near && show.planter && (
         <g>
           <polygon points={poly([X - s * 0.8, 0.45, Z + GL + 2.3], [X, 0.45, Z + GL + 2.3], [X, 0.45, Z + D - 0.2], [X - s * 0.8, 0.45, Z + D - 0.2])} fill="#c9c0b3" />
           <polygon points={poly([X - s * 0.8, 0, Z + GL + 2.3], [X - s * 0.8, 0, Z + D - 0.2], [X - s * 0.8, 0.45, Z + D - 0.2], [X - s * 0.8, 0.45, Z + GL + 2.3])} fill={C.planter} />
@@ -363,6 +395,7 @@ function House({ h, Z, scanP }) {
       )}
 
       {/* garage: gable end, street side with the door, then its roof */}
+      {show.garage && (<>
       <polygon points={poly(...f.polys[3])} fill={garFill} stroke={C.ink} strokeWidth={ew} />
       {near && <Grain at={endG} u0={0} u1={GD} y0={0} top={(v) => GE + (GR - GE) * (1 - Math.abs(v - GD / 2) / (GD / 2))} line={garLine} z={Z} />}
       <polygon points={poly(...f.polys[3])} fill="#000" opacity="0.06" />
@@ -375,6 +408,7 @@ function House({ h, Z, scanP }) {
       <polyline points={poly(endG(GD / 2, GR + 0.1), endG(GD + O, GE - O * slopeG))} fill="none" stroke={C.roofEdge} strokeWidth={cap * 1.4} strokeLinecap="round" />
       <polygon points={poly(...f.polys[5])} fill={C.roof} stroke={C.roofEdge} strokeWidth={cap * 0.8} />
       {near && <path d={segs([0.55, 1.1, 1.65, 2.2, 2.75].map((v) => [[X + s * v, GE + slopeG * v + 0.02, Z - O], [X + s * v, GE + slopeG * v + 0.02, Z + GL]]))} stroke={C.roofLine} strokeWidth={ew} />}
+      </>)}
 
       <LotFence s={s} Z={Z} />
       {Z > 4 && <Mailbox s={s} z={Z - 0.7} up={clamp((SCAN_FAR - SCAN_LEN * 0.72 - Z + 0.6) / 1.2, 0, 1)} />}
@@ -393,8 +427,11 @@ function Sweep({ h, Z, f, scanP }) {
       <clipPath id={`sb-face-${h.i}`}>{f.polys.map((p, i) => <polygon key={i} points={poly(...p)} />)}</clipPath>
       <g clipPath={`url(#sb-face-${h.i})`}>
         <rect x={b.x0} y={b.y0} width={b.x1 - b.x0} height={Math.max(0, y - b.y0)} fill="url(#sb-sweep)" />
-        <line x1={b.x0} x2={b.x1} y1={y} y2={y} stroke={C.beam} strokeWidth="2.5" />
+        <line x1={b.x0} x2={b.x1} y1={y} y2={y} stroke={C.beam} strokeWidth="14" opacity="0.35" />
+        <line x1={b.x0} x2={b.x1} y1={y} y2={y} stroke={C.beam} strokeWidth="4.5" />
       </g>
+      {/* the house being scanned is outlined in red */}
+      <path d={shapes(f.polys)} fill="none" stroke={C.beam} strokeWidth="2.2" strokeLinejoin="round" />
     </g>
   );
 }
@@ -426,7 +463,7 @@ function Sparkles({ p }) {
 /** Everything that moves at time `t`, as two pictures: the street, and the price tags. */
 export function frame(t) {
   const cz = (t * SPEED) % SPAN;
-  const houses = HOUSES.map((h) => ({ h, Z: ((((h.zw - cz - 2) % SPAN) + SPAN) % SPAN) + 2 })).sort((a, b) => b.Z - a.Z);
+  const houses = HOUSES.map((h) => ({ h, Z: ((((h.zw - cz - PASSED) % SPAN) + SPAN) % SPAN) + PASSED })).sort((a, b) => b.Z - a.Z);
   const scanning = houses.find(({ Z }) => Z > SCAN_FAR - SCAN_LEN && Z < SCAN_FAR);
   const scanP = scanning ? (SCAN_FAR - scanning.Z) / SCAN_LEN : 0;
 
@@ -444,23 +481,24 @@ export function frame(t) {
     <g>
       <defs>
         <linearGradient id="sb-glass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#dbe4e8" /><stop offset="0.55" stopColor="#a9bcc6" /><stop offset="1" stopColor="#7e95a1" /></linearGradient>
-        <linearGradient id="sb-sweep" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={C.beam} stopOpacity="0" /><stop offset="1" stopColor={C.beam} stopOpacity="0.38" /></linearGradient>
+        <linearGradient id="sb-sweep" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={C.beam} stopOpacity="0.3" /><stop offset="1" stopColor={C.beam} stopOpacity="0.78" /></linearGradient>
       </defs>
       <path d={segs(joints)} stroke={C.joint} strokeWidth="1" />
       {dashes.map((d, i) => <polygon key={i} points={d} fill={C.dash} opacity="0.9" />)}
       {houses.map(({ h, Z }) => <House key={h.i} h={h} Z={Z} scanP={scanning && scanning.h === h ? scanP : 0} />)}
     </g>
   );
-  // The price stays up from the scan until the house is nearly alongside, at a size that reads,
-  // and is held inside the picture so it never slides off the edge.
+  // The price stays up from the scan until its house goes out of the picture, at a size that
+  // reads. It is held below the top edge, and leaves by the side along with its house.
   const tags = houses.map(({ h, Z }) => {
     const p = (SCAN_FAR - Z) / SCAN_LEN;
-    const scale = TAG_SIZE * pop(clamp(p, 0, 1), 0.72, 0.2) * clamp((Z - 8) / 2.5, 0, 1);
+    const scale = TAG_SIZE * pop(clamp(p, 0, 1), 0.72, 0.2);
     if (scale <= 0.01) return null;
     // centred over the roof ridge, a little above it
     const { RIDGE } = faces(h, Z);
     let [tx, ty] = proj(h.side * (HOUSE_X + W / 2), RIDGE + 0.7, Z + (GL + D) / 2);
-    tx = clamp(tx, 80, 720); ty = clamp(ty, 62, 400);
+    if (tx < -80 || tx > 880) return null; // gone out of the side with its house
+    ty = clamp(ty, 62, 400);
     return (
       <g key={h.i} transform={`translate(${tx.toFixed(1)} ${ty.toFixed(1)})`}>
         {p > 0.72 && p < 0.95 && <Sparkles p={(p - 0.72) / 0.23} />}
