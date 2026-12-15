@@ -36,10 +36,11 @@
   -webkit-mask-composite: source-in; mask-composite: intersect; }
 
 /* The suburb scene has no card: no shadow, outline or fill, so nothing marks where it starts. */
-.scene--stack { background: none; box-shadow: none; border-radius: 0; width: min(100%, 860px);
-  /* every edge melts into the page: wide fades at the sides, softer ones top and bottom */
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 20%, #000 80%, transparent), linear-gradient(to bottom, transparent, #000 9%, #000 88%, transparent);
-  mask-image: linear-gradient(to right, transparent, #000 20%, #000 80%, transparent), linear-gradient(to bottom, transparent, #000 9%, #000 88%, transparent);
+.scene--stack { background: none; box-shadow: none; border-radius: 0; width: min(100%, 860px); }
+/* only the sky's top corners arch away into the page; the houses, street, sides and price tags stay solid */
+.scene--stack > svg:not(.scene__tags) {
+  -webkit-mask-image: radial-gradient(ellipse 44% 30% at 0 0, transparent 22%, #000 100%), radial-gradient(ellipse 44% 30% at 100% 0, transparent 22%, #000 100%);
+  mask-image: radial-gradient(ellipse 44% 30% at 0 0, transparent 22%, #000 100%), radial-gradient(ellipse 44% 30% at 100% 0, transparent 22%, #000 100%);
   -webkit-mask-composite: source-in; mask-composite: intersect; }
 /* Each layer gets its own GPU layer, so the still background is drawn once and never repainted. */
 .scene--stack > svg { will-change: transform; transform: translateZ(0); }

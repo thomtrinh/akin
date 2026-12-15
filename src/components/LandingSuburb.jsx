@@ -435,6 +435,13 @@ export default function SuburbChase({ runner = 'sil' }) {
         <path d={segs(joints)} stroke={C.joint} strokeWidth="1" />
         {dashes.map((d, i) => <polygon key={i} points={d} fill={C.dash} opacity="0.9" />)}
         {houses.map(({ h, Z }) => <House key={h.i} h={h} Z={Z} scanP={scanning && scanning.h === h ? scanP : 0} />)}
+        {laser}
+        {runner !== 'none' && (
+          <RunnerFigure pose={pose} P={bodyP} k={bodyK} />
+        )}
+      </svg>
+      {/* prices sit on their own layer so the faded sky corners never dim them */}
+      <svg className="scene__tags" viewBox="0 0 800 460" aria-hidden="true">
         {houses.map(({ h, Z }) => {
           // The price stays up from the scan until the house is nearly alongside, at a size that reads,
           // and is held inside the picture so it never slides off the edge.
@@ -450,10 +457,6 @@ export default function SuburbChase({ runner = 'sil' }) {
             </g>
           );
         })}
-        {laser}
-        {runner !== 'none' && (
-          <RunnerFigure pose={pose} P={bodyP} k={bodyK} />
-        )}
       </svg>
     </div>
   );
