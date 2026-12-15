@@ -153,7 +153,7 @@ function BlocksLanding({ onOpen, hash }) {
       <section className="landing__pitch">
         <Logo />
         <h1>See how homes<br /><em>akin</em> to yours<br />are priced.</h1>
-        <p className="landing__lede">Compare recent sales and price every listing competitively. Built for agents, brokers and realtors.</p>
+        <p className="landing__lede">Competitive pricing for agents, brokers, and realtors.</p>
         <SearchBar onSelect={onOpen} autoFocus />
         <Hint onOpen={onOpen} />
       </section>

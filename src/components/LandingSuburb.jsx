@@ -14,7 +14,7 @@ import { RunnerFigure, runnerPose } from './Runner3D.jsx';
  */
 
 /* ---------- Camera: a point (x across, y up, z ahead) in metres maps to the 800 × 460 picture ---------- */
-const F = 380, CX = 400, CY = 290, CAM_H = 7.5, PITCH = (27 * Math.PI) / 180;
+const F = 380, CX = 400, CY = 270, CAM_H = 7.5, PITCH = (27 * Math.PI) / 180;
 const SP = Math.sin(PITCH), CP = Math.cos(PITCH);
 const HY = CY - F * Math.tan(PITCH); // the horizon's height in the picture
 const SKY_SHIFT = HY - 178; // the sky art is drawn for a horizon at 178
@@ -116,18 +116,13 @@ const Backdrop = memo(function Backdrop() {
       </defs>
       {/* No sky of its own: the page shows through, so the picture has no top or side edge. */}
       <g transform={`translate(0 ${SKY_SHIFT.toFixed(1)})`} mask="url(#sb-sides)">
-        <circle cx="400" cy="150" r="58" fill="url(#sb-sun)" mask="url(#sb-stripes)" />
-        <ellipse cx="400" cy="150" rx="150" ry={(150 + SKY_SHIFT - 2).toFixed(1)} fill="url(#sb-glow)" />{/* kept inside the picture so the glow is never cut flat */}
+        <circle cx="400" cy="156" r="48" fill="url(#sb-sun)" mask="url(#sb-stripes)" />
+        <ellipse cx="400" cy="156" rx="150" ry={(156 + SKY_SHIFT - 2).toFixed(1)} fill="url(#sb-glow)" />{/* kept inside the picture so the glow is never cut flat */}
         <path d="M0 178 L70 150 L130 166 L210 128 L290 168 L350 160 L400 172 L450 158 L520 134 L600 166 L690 140 L760 160 L800 152 V180 H0 Z" fill={C.hills} stroke={C.hillsLine} strokeWidth="1.5" />
         {SKYLINE.map((b, i) => <rect key={i} x={b.x} y={178 - b.h} width={b.w} height={b.h} fill={C.city} />)}
       </g>
       <rect y={HY} width="800" height={460 - HY} fill="url(#sb-lawn)" />
-      {/* mown stripes in the front yards */}
-      {[-1, 1].map((s) => Array.from({ length: 10 }, (_, k) => k % 2 === 0 && (
-        <polygon key={`${s}${k}`} points={strip(s * (WALK1 + k * 1.6), s * (WALK1 + (k + 1) * 1.6))} fill={C.lawn2} opacity="0.5" />
-      )))}
-      <rect y={HY + 6} width="800" height={460 - HY - 6} fill="#000" filter="url(#sb-grain)" opacity="0.9" mask="url(#sb-grain-fade)" />
-      <path d={[-1, 1].flatMap((s) => Array.from({ length: 40 }, (_, k) => `M${pt([s * (WALK1 + 0.4 + k * 0.8), 0, 1.2])}L${pt([s * (WALK1 + 0.4 + k * 0.8), 0, 300])}`)).join('') + Array.from({ length: 3 }, (_, k) => [-1, 1].map((s) => `M${pt([s * (CURB + 0.4 + k * 0.4), 0, 1.2])}L${pt([s * (CURB + 0.4 + k * 0.4), 0, 300])}`).join('')).join('')} stroke="#ffffff" strokeOpacity="0.05" strokeWidth="1" />
+      <rect y={HY + 6} width="800" height={460 - HY - 6} fill="#000" filter="url(#sb-grain)" opacity="0.35" mask="url(#sb-grain-fade)" />
       {[-1, 1].map((s) => (
         <g key={s}>
           <polygon points={strip(s * WALK0, s * WALK1)} fill={C.walk} />
@@ -447,7 +442,7 @@ export default function SuburbChase({ runner = 'sil' }) {
           const scale = 0.95 * pop(clamp(p, 0, 1), 0.72, 0.2) * clamp((Z - 8) / 2.5, 0, 1);
           if (scale <= 0.01) return null;
           let [tx, ty] = proj(h.side * (HOUSE_X + 1.2), h.st.H + 0.9, Z + GL);
-          tx = clamp(tx, 80, 720); ty = clamp(ty, 46, 400);
+          tx = clamp(tx, 80, 720); ty = clamp(ty, 62, 400);
           return (
             <g key={h.i} transform={`translate(${tx.toFixed(1)} ${ty.toFixed(1)})`}>
               {p > 0.72 && p < 0.95 && <Sparkles p={(p - 0.72) / 0.23} />}
