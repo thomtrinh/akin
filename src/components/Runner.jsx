@@ -23,10 +23,13 @@ const BUILD = {
 function pose(t, scan, B) {
   const ph = t * STRIDES_PER_S * 2 * Math.PI;
   const s1 = Math.sin(ph);
-  const bob = -Math.abs(Math.cos(ph)) * B.bob;
+  // Every curve here is smooth (no corners), so the stride never snaps: feet ease off and onto the
+  // ground, and the body rises and falls in a gentle wave.
+  const bob = -(Math.cos(ph) ** 2) * B.bob;
   const sway = s1 * 2.2;
   const legs = [-1, 1].map((s) => {
-    const lift = Math.max(0, s < 0 ? s1 : -s1);
+    const raw = Math.max(0, s < 0 ? s1 : -s1);
+    const lift = raw * raw * (3 - 2 * raw);
     const hip = [s * B.hw + sway, -B.hipY];
     const knee = [s * (B.hw + 1.5) + sway * 0.5, -B.hipY + B.legLen * 0.5 - lift * B.legLen * 0.16];
     const foot = [s * (B.hw + 0.5), -lift * B.legLen * 0.5];
@@ -81,11 +84,16 @@ function Editorial({ P, B, c, look, mono = false, hat, unisex = false }) {
       <polygon points={P2(taper(l.hip, l.knee, 12, 9.5, -l.s))} fill="#000" opacity="0.18" />
       <polygon points={P2(taper(l.knee, l.foot, 9.5, 7, -l.s))} fill="#000" opacity="0.18" />
       <circle cx={l.knee[0]} cy={l.knee[1]} r="4.8" fill={c.pants} />
-      {l.lift > 0.25 ? (
-        <g><ellipse cx={l.foot[0]} cy={l.foot[1] - 1} rx="5.5" ry="6.5" fill={shoe} /><ellipse cx={l.foot[0]} cy={l.foot[1] + 1.5} rx="5" ry="3" fill={sole} /></g>
-      ) : (
-        <g><path d={`M${l.foot[0] - 6} ${l.foot[1] - 1} q6 -7 12 0 v2 h-12 z`} fill={shoe} /><rect x={l.foot[0] - 6} y={l.foot[1]} width="12" height="2.2" rx="1" fill={sole} /></g>
-      )}
+      {(() => {
+        // One shoe that turns smoothly from flat on the ground to sole-up as the foot lifts.
+        const k = Math.min(1, l.lift / 0.6);
+        return (
+          <g>
+            <ellipse cx={l.foot[0]} cy={l.foot[1] - lerp(1.5, 1, k)} rx={lerp(6.2, 5.5, k)} ry={lerp(3.2, 6.5, k)} fill={shoe} />
+            {!mono && <ellipse cx={l.foot[0]} cy={l.foot[1] + 1.5} rx="5" ry={lerp(1.2, 3, k)} fill={sole} />}
+          </g>
+        );
+      })()}
     </g>
   );
   const arm = (a) => (
@@ -126,15 +134,23 @@ function Editorial({ P, B, c, look, mono = false, hat, unisex = false }) {
         <path key={dx} d={`M${head[0] + dx * 0.4} ${head[1] - headR + 1} Q${head[0] + dx} ${head[1]} ${head[0] + dx * 0.5} ${head[1] + headR - 3}`} fill="none" stroke="#7a5238" strokeWidth="0.9" opacity="0.6" />
       ))}
       {hat && (() => {
-        // A cap seen from behind: crown, seams, a button on top, the strap opening the ponytail comes through.
+        // A baseball cap seen from behind and above: the visor peeks out past the crown, six panels
+        // meet at the button, and the strap closes the opening at the back.
         const [hx, hy, r] = [head[0], head[1], headR];
+        const dark = '#9e1b2c', mid = '#bd2235';
+        const crown = `M${hx - r - 1.2} ${hy + 2.6} C${hx - r - 1.8} ${hy - r - 4.5} ${hx + r + 1.8} ${hy - r - 4.5} ${hx + r + 1.2} ${hy + 2.6} Q${hx + r * 0.6} ${hy + 4} ${hx + 3.8} ${hy + 3.6} Q${hx} ${hy - 2.6} ${hx - 3.8} ${hy + 3.6} Q${hx - r * 0.6} ${hy + 4} ${hx - r - 1.2} ${hy + 2.6} Z`;
+        const top = [hx, hy - r - 1.4];
         return (
           <g>
-            <ellipse cx={hx - r - 0.6} cy={hy + 1.2} rx="2.4" ry="1.3" fill={hat} />
-            <ellipse cx={hx + r + 0.6} cy={hy + 1.2} rx="2.4" ry="1.3" fill={hat} />
-            <path d={`M${hx - r - 1.2} ${hy + 2} C${hx - r - 1.2} ${hy - r - 3.5} ${hx + r + 1.2} ${hy - r - 3.5} ${hx + r + 1.2} ${hy + 2} L${hx + 4} ${hy + 2} Q${hx} ${hy - 3.5} ${hx - 4} ${hy + 2} Z`} fill={hat} />
-            <path d={`M${hx} ${hy - r - 1.6} Q${hx - 0.6} ${hy - 6} ${hx} ${hy - 2.5}`} fill="none" stroke="#8f1b2a" strokeWidth="0.7" opacity="0.6" />
-            <circle cx={hx} cy={hy - r - 1.5} r="1.5" fill="#8f1b2a" />
+            <path d={`M${hx - r + 1} ${hy - r + 2.5} Q${hx} ${hy - r - 12} ${hx + r - 1} ${hy - r + 2.5} Q${hx} ${hy - r - 4} ${hx - r + 1} ${hy - r + 2.5} Z`} fill={dark} />
+            <path d={crown} fill={hat} />
+            <path d={`M${hx - r - 1.2} ${hy + 2.6} C${hx - r - 1.8} ${hy - r - 4.5} ${hx - 2} ${hy - r - 3.6} ${top[0]} ${top[1]} Q${hx - 5.5} ${hy - 3} ${hx - 3.8} ${hy + 3.6} Q${hx - r * 0.6} ${hy + 4} ${hx - r - 1.2} ${hy + 2.6} Z`} fill={mid} opacity="0.55" />
+            <path d={`M${top[0]} ${top[1]} Q${hx - 6.5} ${hy - 4} ${hx - r + 0.5} ${hy + 3} M${top[0]} ${top[1]} Q${hx + 6.5} ${hy - 4} ${hx + r - 0.5} ${hy + 3} M${top[0]} ${top[1]} L${hx} ${hy - 1.6}`} fill="none" stroke={dark} strokeWidth="0.7" opacity="0.7" />
+            <path d={`M${hx - r - 1.1} ${hy + 2.4} Q${hx - r * 0.6} ${hy + 3.8} ${hx - 3.8} ${hy + 3.4} M${hx + 3.8} ${hy + 3.4} Q${hx + r * 0.6} ${hy + 3.8} ${hx + r + 1.1} ${hy + 2.4}`} fill="none" stroke={dark} strokeWidth="1.1" />
+            <path d={`M${hx - 3.4} ${hy + 2.2} Q${hx} ${hy + 1.2} ${hx + 3.4} ${hy + 2.2}`} fill="none" stroke={dark} strokeWidth="1.5" strokeLinecap="round" />
+            <rect x={hx + 0.4} y={hy + 0.9} width="2" height="1.5" rx="0.4" fill="#e7e2dc" />
+            <circle cx={top[0]} cy={top[1]} r="1.3" fill={dark} />
+            <path d={`M${hx + 2} ${hy - r - 1.5} Q${hx + 7} ${hy - r + 0.5} ${hx + 8.5} ${hy - 3}`} fill="none" stroke="#fff" strokeWidth="1.2" strokeLinecap="round" opacity="0.35" />
           </g>
         );
       })()}

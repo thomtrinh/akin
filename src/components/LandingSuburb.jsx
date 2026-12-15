@@ -14,7 +14,7 @@ import Runner from './Runner.jsx';
  */
 
 /* ---------- Camera: a point (x across, y up, z ahead) in metres maps to the 800 × 460 picture ---------- */
-const F = 380, CX = 400, CY = 236, CAM_H = 4.3, PITCH = (17 * Math.PI) / 180;
+const F = 380, CX = 400, CY = 290, CAM_H = 7.5, PITCH = (27 * Math.PI) / 180;
 const SP = Math.sin(PITCH), CP = Math.cos(PITCH);
 const HY = CY - F * Math.tan(PITCH); // the horizon's height in the picture
 const SKY_SHIFT = HY - 178; // the sky art is drawn for a horizon at 178
@@ -33,7 +33,7 @@ const segs = (list) => list.map(([a, b]) => `M${pt(a)}L${pt(b)}`).join('');
 const SPEED = 11; // metres per second
 const GAP = 7; // metres between one house and the next (they alternate sides, so 14 m along each side)
 const SPAN = 8 * GAP; // the street repeats after this many metres
-const RUNNER_Z = 4.5;
+const RUNNER_Z = 7.8;
 const SCAN_FAR = 30, SCAN_LEN = 9; // a house is scanned while it is this far ahead (metres)
 const LASER = [0.02, 0.13]; // the part of a house's scan in which the laser travels from her eye to the roof
 const sweepAt = (scanP) => clamp((scanP - LASER[1]) / 0.57, 0, 1);
@@ -106,6 +106,9 @@ const Backdrop = memo(function Backdrop() {
           <stop offset="0" stopColor="#fff" stopOpacity="0" /><stop offset="0.18" stopColor="#fff" /><stop offset="0.82" stopColor="#fff" /><stop offset="1" stopColor="#fff" stopOpacity="0" />
         </linearGradient>
         <mask id="sb-sides" maskUnits="userSpaceOnUse" x="0" y="-200" width="800" height="660"><rect y="-200" width="800" height="660" fill="url(#sb-sides-g)" /></mask>
+        {/* the grain fades out toward the horizon, where real grass would be too far away to see */}
+        <linearGradient id="sb-grain-g" gradientUnits="userSpaceOnUse" x1="0" y1={HY + 10} x2="0" y2={HY + 150}><stop offset="0" stopColor="#fff" stopOpacity="0" /><stop offset="1" stopColor="#fff" /></linearGradient>
+        <mask id="sb-grain-fade" maskUnits="userSpaceOnUse" x="0" y="0" width="800" height="460"><rect width="800" height="460" fill="url(#sb-grain-g)" /></mask>
         <mask id="sb-stripes">
           <rect width="800" height="460" fill="#fff" />
           {[0, 1, 2, 3, 4, 5, 6].map((i) => <rect key={i} y={140 + i * 11} width="800" height={0.6 + ((i * 11) / 77) * 7} fill="#000" />)}
@@ -113,7 +116,7 @@ const Backdrop = memo(function Backdrop() {
       </defs>
       {/* No sky of its own: the page shows through, so the picture has no top or side edge. */}
       <g transform={`translate(0 ${SKY_SHIFT.toFixed(1)})`} mask="url(#sb-sides)">
-        <circle cx="400" cy="150" r="70" fill="url(#sb-sun)" mask="url(#sb-stripes)" />
+        <circle cx="400" cy="150" r="58" fill="url(#sb-sun)" mask="url(#sb-stripes)" />
         <ellipse cx="400" cy="150" rx="150" ry={(150 + SKY_SHIFT - 2).toFixed(1)} fill="url(#sb-glow)" />{/* kept inside the picture so the glow is never cut flat */}
         <path d="M0 178 L70 150 L130 166 L210 128 L290 168 L350 160 L400 172 L450 158 L520 134 L600 166 L690 140 L760 160 L800 152 V180 H0 Z" fill={C.hills} stroke={C.hillsLine} strokeWidth="1.5" />
         {SKYLINE.map((b, i) => <rect key={i} x={b.x} y={178 - b.h} width={b.w} height={b.h} fill={C.city} />)}
@@ -123,7 +126,7 @@ const Backdrop = memo(function Backdrop() {
       {[-1, 1].map((s) => Array.from({ length: 10 }, (_, k) => k % 2 === 0 && (
         <polygon key={`${s}${k}`} points={strip(s * (WALK1 + k * 1.6), s * (WALK1 + (k + 1) * 1.6))} fill={C.lawn2} opacity="0.5" />
       )))}
-      <rect y={HY + 6} width="800" height={460 - HY - 6} fill="#000" filter="url(#sb-grain)" opacity="0.9" />
+      <rect y={HY + 6} width="800" height={460 - HY - 6} fill="#000" filter="url(#sb-grain)" opacity="0.9" mask="url(#sb-grain-fade)" />
       <path d={[-1, 1].flatMap((s) => Array.from({ length: 40 }, (_, k) => `M${pt([s * (WALK1 + 0.4 + k * 0.8), 0, 1.2])}L${pt([s * (WALK1 + 0.4 + k * 0.8), 0, 300])}`)).join('') + Array.from({ length: 3 }, (_, k) => [-1, 1].map((s) => `M${pt([s * (CURB + 0.4 + k * 0.4), 0, 1.2])}L${pt([s * (CURB + 0.4 + k * 0.4), 0, 300])}`).join('')).join('')} stroke="#ffffff" strokeOpacity="0.05" strokeWidth="1" />
       {[-1, 1].map((s) => (
         <g key={s}>
@@ -284,6 +287,17 @@ function House({ h, Z, scanP }) {
       <polygon points={poly(wallM(GL + 0.2, 2.75), wallM(GL + 2.2, 2.75), [X - s * 1.4, 2.75, Z + GL + 2.2], [X - s * 1.4, 2.75, Z + GL + 0.2])} fill={C.ink} />
       <polygon points={poly([X - s * 1.4, 2.75, Z + GL + 0.2], [X - s * 1.4, 2.75, Z + GL + 2.2], [X - s * 1.4, 2.6, Z + GL + 2.2], [X - s * 1.4, 2.6, Z + GL + 0.2])} fill="#1d1a1c" />
       <polyline points={poly(wallM(GL, topM(0)), wallM(D, topM(0)))} fill="none" stroke={C.ink} strokeWidth={cap} />
+      {/* main roof, seen from above: membrane, parapet edge, and solar panels on some houses */}
+      <polygon points={poly([X, topM(0), Z + GL], [X, topM(0), Z + D], [X + s * W, topM(W), Z + D], [X + s * W, topM(W), Z + GL])} fill="#6e6863" stroke={C.ink} strokeWidth={cap * 0.8} />
+      {near && h.i % 3 !== 1 && (() => {
+        const at = (v, u) => [X + s * v, topM(v) + 0.08, Z + u];
+        const cells = [];
+        for (let a = 0; a < 3; a++) for (let b = 0; b < 2; b++) {
+          const v0 = 1.2 + a * 1.9, u0 = GL + 0.9 + b * 1.8;
+          cells.push(poly(at(v0, u0), at(v0 + 1.7, u0), at(v0 + 1.7, u0 + 1.6), at(v0, u0 + 1.6)));
+        }
+        return <g fill="#2f3d52" stroke="#8a9bb0" strokeWidth={ew}>{cells.map((c, k) => <polygon key={k} points={c} />)}</g>;
+      })()}
       {/* planter with shrubs along the big window */}
       {near && (
         <g>
@@ -394,7 +408,7 @@ export default function SuburbChase({ runner = 'sil' }) {
   const scanning = houses.find(({ Z }) => Z > SCAN_FAR - SCAN_LEN && Z < SCAN_FAR);
   const scanP = scanning ? (SCAN_FAR - scanning.Z) / SCAN_LEN : 0;
   const [fx, fy] = proj(0, 0, RUNNER_Z);
-  const sc = (1.75 * 1.3 * F) / depth(0, RUNNER_Z) / 126;
+  const sc = (1.75 * 2 * F) / depth(0, RUNNER_Z) / 126; // drawn about twice life size so she reads clearly
   const look = 0; // she keeps her head still; only her eyes fire the laser
 
   const dashes = [], joints = [];
