@@ -46,10 +46,10 @@ const W = 9; // house depth away from the street
 const GD = 6.5; // garage depth
 
 const C = {
-  sky: ['#f4cfc8', '#fbe6df', '#fff7f1'],
+  sky: ['#f3eee9', '#f6f2ed', '#fbf8f4'], // the landing page's own background, so the sky has no edge
   sun: ['#ffe680', '#ffb627', '#ff8c1a'], sunGlow: '#ffc247',
-  hills: '#f1dcd5', hillsLine: '#e6b3ac', city: '#ead6ce',
-  lawn: '#2f6b35', lawn2: '#29612f', haze: '#efe4d8',
+  hills: '#ebe4dc', hillsLine: '#ddd3c8', city: '#e8e1d9',
+  lawn: '#2f6b35', lawn2: '#29612f', haze: '#f3eee9',
   road: '#2b2628', dash: '#f6f3f0', curb: '#ece7e0', walk: '#e7e1d8', joint: '#cfc7bb', drive: '#ddd6cc',
   ink: '#2b2628', glass: '#f6d6a6', beam: '#d42a3c', tag: '#2e6b55',
   shrub: ['#1d4a24', '#245a2b', '#18401f'], planter: '#d8d0c4', gravel: '#a59f97',

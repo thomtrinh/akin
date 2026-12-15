@@ -29,8 +29,7 @@
   -webkit-mask-image: linear-gradient(to right, transparent, #000 18%, #000 82%, transparent), linear-gradient(to bottom, transparent, #000 16%, #000 92%, transparent);
   mask-image: linear-gradient(to right, transparent, #000 18%, #000 82%, transparent), linear-gradient(to bottom, transparent, #000 16%, #000 92%, transparent);
   -webkit-mask-composite: source-in; mask-composite: intersect; }
-/* C: the whole page becomes the evening sky, so the scene's sky has no edge to show. */
-.landing--sky { background: linear-gradient(180deg, #f4cfc8 0%, #fbe6df 45%, #fff7f1 75%, #f6f3f0 100%); }
+/* C: the sky already matches the page, so only the left and bottom edges fade. */
 .landing--sky .scene { width: min(100%, 880px);
   -webkit-mask-image: linear-gradient(to right, transparent, #000 16%), linear-gradient(to bottom, transparent, #000 10%, #000 80%, transparent);
   mask-image: linear-gradient(to right, transparent, #000 16%), linear-gradient(to bottom, transparent, #000 10%, #000 80%, transparent);
