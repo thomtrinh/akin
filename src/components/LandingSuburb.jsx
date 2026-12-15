@@ -116,8 +116,13 @@ const Backdrop = memo(function Backdrop() {
       </defs>
       {/* No sky of its own: the page shows through, so the picture has no top or side edge. */}
       <g transform={`translate(0 ${SKY_SHIFT.toFixed(1)})`} mask="url(#sb-sides)">
-        <circle cx="400" cy="156" r="48" fill="url(#sb-sun)" mask="url(#sb-stripes)" />
-        <ellipse cx="400" cy="156" rx="150" ry={(156 + SKY_SHIFT - 2).toFixed(1)} fill="url(#sb-glow)" />{/* kept inside the picture so the glow is never cut flat */}
+        {/* the sun sets behind the street: nothing of it shows below the horizon */}
+        <clipPath id="sb-above"><rect x="0" y="-400" width="800" height="578" /></clipPath>
+        <g clipPath="url(#sb-above)">
+          <circle cx="400" cy="156" r="48" fill="url(#sb-sun)" mask="url(#sb-stripes)" />
+          <ellipse cx="400" cy="156" rx="150" ry={(156 + SKY_SHIFT - 2).toFixed(1)} fill="url(#sb-glow)" />{/* kept inside the picture so the glow is never cut flat */}
+        </g>
+        
         <path d="M0 178 L70 150 L130 166 L210 128 L290 168 L350 160 L400 172 L450 158 L520 134 L600 166 L690 140 L760 160 L800 152 V180 H0 Z" fill={C.hills} stroke={C.hillsLine} strokeWidth="1.5" />
         {SKYLINE.map((b, i) => <rect key={i} x={b.x} y={178 - b.h} width={b.w} height={b.h} fill={C.city} />)}
       </g>
