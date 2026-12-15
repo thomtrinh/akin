@@ -49,7 +49,7 @@ const C = {
   hills: '#ebe4dc', hillsLine: '#ddd3c8', city: '#e8e1d9',
   lawn: '#285e2e', lawn2: '#235628', haze: '#f5f1ed',
   road: '#2b2628', dash: '#f6f3f0', curb: '#ece7e0', walk: '#e7e1d8', joint: '#cfc7bb', drive: '#ddd6cc',
-  ink: '#2b2628', glass: '#f6d6a6', beam: '#d42a3c', tag: '#2e6b55',
+  ink: '#2b2628', glass: '#f6d6a6', beam: '#d42a3c', tag: '#d42a3c',
   shrub: ['#1d4a24', '#245a2b', '#18401f'], planter: '#d8d0c4', gravel: '#a59f97',
   you: { suit: '#d42a3c', suitD: '#a51d2e', hair: '#3a2418', pants: '#2c2f45', rim: '#ffffff', sole: '#d42a3c', skin: '#e0a27c', glow: '#ffd2cc' },
 };
@@ -400,7 +400,7 @@ export function frame(t) {
   // and is held inside the picture so it never slides off the edge.
   const tags = houses.map(({ h, Z }) => {
     const p = (SCAN_FAR - Z) / SCAN_LEN;
-    const scale = 0.95 * pop(clamp(p, 0, 1), 0.72, 0.2) * clamp((Z - 8) / 2.5, 0, 1);
+    const scale = 1.15 * pop(clamp(p, 0, 1), 0.72, 0.2) * clamp((Z - 8) / 2.5, 0, 1);
     if (scale <= 0.01) return null;
     let [tx, ty] = proj(h.side * (HOUSE_X + 1.2), h.st.H + 0.9, Z + GL);
     tx = clamp(tx, 80, 720); ty = clamp(ty, 62, 400);
