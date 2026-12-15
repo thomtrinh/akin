@@ -14,7 +14,7 @@ const PHOTON = 'https://photon.komoot.io/api/';
 const DAY = 86400;
 
 /** Comps are always fetched at this radius and trimmed per request, so changing the radius in the UI costs nothing. */
-export const MAX_RADIUS_MILES = 2;
+export const MAX_RADIUS_MILES = 100; // the largest choice in the distance filter (src/lib/compOptions.js)
 /** How far back a recorded sale counts as a comp. */
 const SOLD_WITHIN_DAYS = 365;
 

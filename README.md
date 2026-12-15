@@ -52,10 +52,25 @@ Every push to `main` builds and deploys automatically. One-time setup in the Clo
 3. Before the first build finishes, add the **secret** `DEMO_PASSWORD` under
    Settings → Variables and Secrets (Production and Preview). Without it the site refuses every request.
    Then retry the deployment so it picks the secret up.
-4. Custom domains → add `demo.thomastrinh.dev`.
+4. Custom domains → add `akin.thomastrinh.dev`.
 
 Production builds currently use sample data (`.env.production`). To switch to live data, set
 `VITE_DATA_SOURCE=live` there and add the `RENTCAST_API_KEY` secret.
+
+## Work in progress
+
+**Area demographics** is the row of neighborhood metrics on the property card, between the
+address and the facts (`src/components/AreaDemographics.jsx`, calculations in
+`src/lib/areaDemographics.js`). Open items are marked in the code with `PIN(area-demographics)`;
+find them all with `git grep "PIN(area-demographics)"`.
+
+| Metric | Status |
+|---|---|
+| Avg. price / sq ft | Working: average of the nearby sold homes' price ÷ size. |
+| Match quality | Pinned. A grade of how well the nearby homes fit, with a warning when none do. Shows "Coming soon". |
+| Market value | Pinned. + / − above or below market vs. similar homes, size-adjusted. Build after real data is connected. Shows "Coming soon". |
+
+The layout and wording of this row are still being iterated on.
 
 ## Code map
 

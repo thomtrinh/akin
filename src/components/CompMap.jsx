@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { MapContainer, TileLayer, Marker, Tooltip, useMap } from 'react-leaflet';
+import { Circle, MapContainer, TileLayer, Marker, Tooltip, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import { moneyShort } from '../lib/format.js';
 
@@ -18,8 +18,16 @@ const labelText = (comp) => `${moneyShort(comp.price)} ${comp.address.line}`;
 /** Space to keep free beside the comp for its label: about 7px per character, plus padding and offset. */
 const labelRoom = (comp) => Math.ceil(labelText(comp).length * 7) + 36;
 
-/** Frames your property alone, or your property and the selected comp together. */
-function Frame({ subject, selected }) {
+const METERS_PER_MILE = 1609.344;
+
+/** Zooms to show the whole search distance around your property. */
+function fitDistance(map, subject, radiusMiles) {
+  const area = L.latLng(subject.lat, subject.lng).toBounds(radiusMiles * METERS_PER_MILE * 2);
+  map.fitBounds(area, { padding: [12, 12], maxZoom: 17 });
+}
+
+/** Frames the search distance around your property, or your property and the selected comp together. */
+function Frame({ subject, selected, radiusMiles }) {
   const map = useMap();
   useEffect(() => {
     if (selected) {
@@ -30,21 +38,21 @@ function Frame({ subject, selected }) {
         maxZoom: 17,
       });
     } else {
-      map.setView([subject.lat, subject.lng], 16);
+      fitDistance(map, subject, radiusMiles);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [map, subject.lat, subject.lng, selected?.id]);
+  }, [map, subject.lat, subject.lng, selected?.id, radiusMiles]);
   return null;
 }
 
 const ARROW_SVG =
   '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M21 3 3 10.5l8 2.5 2.5 8z" fill="currentColor"/></svg>';
 
-/** A button under the zoom controls that brings the map back to your property. */
-function RecenterControl({ subject }) {
+/** A button under the zoom controls that brings the map back to your property and the search distance. */
+function RecenterControl({ subject, radiusMiles }) {
   const map = useMap();
-  const target = useRef(subject);
-  target.current = subject;
+  const target = useRef({ subject, radiusMiles });
+  target.current = { subject, radiusMiles };
 
   useEffect(() => {
     const control = L.control({ position: 'topleft' });
@@ -59,7 +67,7 @@ function RecenterControl({ subject }) {
       L.DomEvent.disableClickPropagation(bar);
       L.DomEvent.on(btn, 'click', (e) => {
         L.DomEvent.preventDefault(e);
-        map.setView([target.current.lat, target.current.lng], 16);
+        fitDistance(map, target.current.subject, target.current.radiusMiles);
       });
       return bar;
     };
@@ -69,8 +77,8 @@ function RecenterControl({ subject }) {
   return null;
 }
 
-/** Your property, plus the one comp the user clicked. */
-export default function CompMap({ subject, selected }) {
+/** Your property, the search distance around it, and the one comp the user clicked. */
+export default function CompMap({ subject, selected, radiusMiles }) {
   return (
     <div className="mapbox">
       <MapContainer className="map" center={[subject.lat, subject.lng]} zoom={16} scrollWheelZoom={false}>
@@ -81,8 +89,14 @@ export default function CompMap({ subject, selected }) {
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
           maxZoom={19}
         />
-        <Frame subject={subject} selected={selected} />
-        <RecenterControl subject={subject} />
+        <Frame subject={subject} selected={selected} radiusMiles={radiusMiles} />
+        <RecenterControl subject={subject} radiusMiles={radiusMiles} />
+        <Circle
+          center={[subject.lat, subject.lng]}
+          radius={radiusMiles * METERS_PER_MILE}
+          interactive={false}
+          pathOptions={{ color: '#d42a3c', weight: 1.5, dashArray: '5 6', fillColor: '#d42a3c', fillOpacity: 0.04 }}
+        />
         <Marker position={[subject.lat, subject.lng]} icon={pin('★', 'subject')} zIndexOffset={1000}>
           <Tooltip direction="top" offset={[0, -28]}>{subject.address.line} (your property)</Tooltip>
         </Marker>

@@ -14,8 +14,10 @@ function Highlight({ text, query }) {
   );
 }
 
-export default function SearchBar({ onSelect, size = 'large', autoFocus = false }) {
-  const [query, setQuery] = useState('');
+export default function SearchBar({ onSelect, size = 'large', autoFocus = false, text = '' }) {
+  const [query, setQuery] = useState(text);
+  // True once the person types; until then the box just shows the current address, without searching.
+  const [typed, setTyped] = useState(false);
   const [results, setResults] = useState([]);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
@@ -23,9 +25,15 @@ export default function SearchBar({ onSelect, size = 'large', autoFocus = false 
   const listId = useId();
   const boxRef = useRef(null);
 
+  // Show the current property's address when it changes (a pick, or a reload of a property link).
+  useEffect(() => {
+    setQuery(text);
+    setTyped(false);
+  }, [text]);
+
   // Debounced lookup; ignores stale responses.
   useEffect(() => {
-    if (query.trim().length < 2) {
+    if (!typed || query.trim().length < 2) {
       setResults([]);
       setLoading(false);
       return;
@@ -49,7 +57,7 @@ export default function SearchBar({ onSelect, size = 'large', autoFocus = false 
       cancelled = true;
       clearTimeout(t);
     };
-  }, [query]);
+  }, [query, typed]);
 
   useEffect(() => {
     const close = (e) => boxRef.current && !boxRef.current.contains(e.target) && setOpen(false);
@@ -59,8 +67,9 @@ export default function SearchBar({ onSelect, size = 'large', autoFocus = false 
 
   const choose = (r) => {
     setQuery(r.line);
+    setTyped(false);
     setOpen(false);
-    onSelect(r.id);
+    onSelect(r.id, r.line);
   };
 
   const onKeyDown = (e) => {
@@ -79,7 +88,7 @@ export default function SearchBar({ onSelect, size = 'large', autoFocus = false 
     }
   };
 
-  const showList = open && query.trim().length >= 2;
+  const showList = open && typed && query.trim().length >= 2;
 
   return (
     <div className={`search search--${size}`} ref={boxRef}>
@@ -102,13 +111,14 @@ export default function SearchBar({ onSelect, size = 'large', autoFocus = false 
         value={query}
         onChange={(e) => {
           setQuery(e.target.value);
+          setTyped(true);
           setOpen(true);
         }}
         onFocus={() => setOpen(true)}
         onKeyDown={onKeyDown}
       />
       {query && (
-        <button className="search__clear" type="button" aria-label="Clear search" onClick={() => setQuery('')}>
+        <button className="search__clear" type="button" aria-label="Clear search" onClick={() => { setQuery(''); setTyped(true); }}>
           ×
         </button>
       )}

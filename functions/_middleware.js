@@ -66,7 +66,7 @@ function loginPage(next, { error = '', status = 401 } = {}) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Sign in · Akin</title>
+<title>Sign in · akin</title>
 <link rel="icon" type="image/png" href="/brand/favicon-64.png">
 <style>
   :root { color-scheme: light; font-family: "Schibsted Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif; }

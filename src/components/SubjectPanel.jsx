@@ -1,5 +1,6 @@
 import PhotoFrame from './PhotoFrame.jsx';
 import CompMap from './CompMap.jsx';
+import AreaDemographics from './AreaDemographics.jsx';
 import { money, number, statusLabel } from '../lib/format.js';
 import { fullAddress } from '../data/provider.js';
 
@@ -13,7 +14,7 @@ function Fact({ label, value }) {
 }
 
 /** The property being priced: photo, key facts and the map, in one compact row. */
-export default function SubjectPanel({ subject, selected }) {
+export default function SubjectPanel({ subject, selected, demographics, radiusMiles }) {
   const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(fullAddress(subject))}`;
 
   return (
@@ -31,6 +32,8 @@ export default function SubjectPanel({ subject, selected }) {
           <a href={mapsUrl} target="_blank" rel="noreferrer">Open in Google Maps</a>
         </p>
 
+        <AreaDemographics data={demographics} radiusMiles={radiusMiles} />
+
         <dl className="facts">
           <Fact label="Square feet" value={number(subject.sqft)} />
           <Fact label="Beds" value={subject.beds} />
@@ -46,7 +49,7 @@ export default function SubjectPanel({ subject, selected }) {
       </div>
 
       <div className="subject__map">
-        <CompMap subject={subject} selected={selected} />
+        <CompMap subject={subject} selected={selected} radiusMiles={radiusMiles} />
       </div>
     </section>
   );
