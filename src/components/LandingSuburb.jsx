@@ -49,10 +49,10 @@ const C = {
   sky: ['#f4cfc8', '#fbe6df', '#fff7f1'],
   sun: ['#ff7a6b', '#d42a3c', '#a51d2e'],
   hills: '#f1dcd5', hillsLine: '#e6b3ac', city: '#ead6ce',
-  lawn: '#6fb83f', lawn2: '#5ea833', haze: '#efe4d8',
+  lawn: '#2f6b35', lawn2: '#29612f', haze: '#efe4d8',
   road: '#2b2628', dash: '#f6f3f0', curb: '#ece7e0', walk: '#e7e1d8', joint: '#cfc7bb', drive: '#ddd6cc',
   ink: '#2b2628', glass: '#f6d6a6', beam: '#d42a3c', tag: '#2e6b55',
-  shrub: ['#3f8a35', '#2f7a2c', '#4f9a3e'], planter: '#d8d0c4', gravel: '#a59f97',
+  shrub: ['#1d4a24', '#245a2b', '#18401f'], planter: '#d8d0c4', gravel: '#a59f97',
   you: { suit: '#d42a3c', suitD: '#a51d2e', hair: '#3a2418', pants: '#2c2f45', rim: '#ffffff', sole: '#d42a3c', skin: '#e0a27c', glow: '#ffd2cc' },
 };
 
@@ -95,7 +95,7 @@ const Backdrop = memo(function Backdrop() {
         <linearGradient id="sb-sun" x1="0" y1="0" x2="0" y2="1">{C.sun.map((c, i) => <stop key={i} offset={i / 2} stopColor={c} />)}</linearGradient>
         <radialGradient id="sb-glow"><stop offset="0.45" stopColor="#ff7a6b" stopOpacity="0.45" /><stop offset="1" stopColor="#ff7a6b" stopOpacity="0" /></radialGradient>
         <linearGradient id="sb-lawn" gradientUnits="userSpaceOnUse" x1="0" y1={HY} x2="0" y2="460">
-          <stop offset="0" stopColor={C.haze} /><stop offset="0.1" stopColor="#b5d88c" /><stop offset="0.35" stopColor={C.lawn} /><stop offset="1" stopColor="#62ad36" />
+          <stop offset="0" stopColor={C.haze} /><stop offset="0.1" stopColor="#7d9e76" /><stop offset="0.35" stopColor={C.lawn} /><stop offset="1" stopColor="#285f2e" />
         </linearGradient>
         <mask id="sb-stripes">
           <rect width="800" height="460" fill="#fff" />
@@ -384,7 +384,7 @@ export default function SuburbChase({ runner = 'sil' }) {
   const scanP = scanning ? (SCAN_FAR - scanning.Z) / SCAN_LEN : 0;
   const [fx, fy] = proj(0, 0, RUNNER_Z);
   const sc = (1.75 * 1.3 * F) / depth(0, RUNNER_Z) / 126;
-  const look = scanning && scanP < 0.8 ? scanning.h.side : 0;
+  const look = 0; // she keeps her head still; only her eyes fire the laser
 
   const dashes = [], joints = [];
   for (let m = 0; m < 12; m++) {
@@ -399,7 +399,7 @@ export default function SuburbChase({ runner = 'sil' }) {
   let laser = null;
   if (scanning && runner !== 'none' && scanP > LASER[0] && scanP < LASER[1] + 0.1) {
     const b = bounds(scanning.h, scanning.Z);
-    laser = <Laser eye={[fx + scanning.h.side * 3 * sc, fy - 112 * sc * 0.94]} hit={[(b.x0 + b.x1) / 2, b.y0]} scanP={scanP} sc={sc} />;
+    laser = <Laser eye={[fx, fy - 112 * sc * 0.94]} hit={[(b.x0 + b.x1) / 2, b.y0]} scanP={scanP} sc={sc} />;
   }
   const runnerProps = { t, variant: runner, look, c: C.you };
   return (

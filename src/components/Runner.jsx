@@ -69,7 +69,7 @@ function taper(a, b, wa, wb, half = 0) {
 }
 
 /** Editorial: tailored and shaded, like a magazine illustration. */
-function Editorial({ P, B, c, look, mono = false, hat }) {
+function Editorial({ P, B, c, look, mono = false, hat, unisex = false }) {
   const { hipY, shY, sw, headY, headR } = B;
   const skin = c.skin ?? '#e0a27c';
   const shoe = mono ? c.suit : '#f4f1ee', sole = mono ? c.suit : '#c9c2ba';
@@ -113,7 +113,7 @@ function Editorial({ P, B, c, look, mono = false, hat }) {
       <path d={`M${-B.hw - 6 + P.sway} ${-hipY - 4} h${2 * B.hw + 12} l1 8 q-${B.hw + 7} 5 -${2 * B.hw + 14} 0 z`} fill={c.pants} />
       {behind.map(arm)}
       <g transform={`rotate(${P.tilt.toFixed(2)} 0 ${-hipY})`}>
-        <path d={`M${-sw - 3} ${-shY + 5} Q${-sw} ${-shY - 3} -4 ${-shY - 2} L4 ${-shY - 2} Q${sw} ${-shY - 3} ${sw + 3} ${-shY + 5} L12 ${-hipY - 10} Q15 ${-hipY} 14 ${-hipY + 8} Q0 ${-hipY + 11} -14 ${-hipY + 8} Q-15 ${-hipY} -12 ${-hipY - 10} Z`} fill="url(#ed-suit)" />
+        <path d={`M${-sw - 3} ${-shY + 5} Q${-sw} ${-shY - 3} -4 ${-shY - 2} L4 ${-shY - 2} Q${sw} ${-shY - 3} ${sw + 3} ${-shY + 5} ${unisex ? `L15 ${-hipY - 6} L14 ${-hipY + 8} Q0 ${-hipY + 10} -14 ${-hipY + 8} L-15 ${-hipY - 6} Z` : `L12 ${-hipY - 10} Q15 ${-hipY} 14 ${-hipY + 8} Q0 ${-hipY + 11} -14 ${-hipY + 8} Q-15 ${-hipY} -12 ${-hipY - 10} Z`}`} fill="url(#ed-suit)" />
         <path d={`M0 ${-shY + 2} V${-hipY + 9}`} stroke={c.suitD} strokeWidth="1.3" />
         <path d={`M-12 ${-hipY - 9} Q0 ${-hipY - 5} 12 ${-hipY - 9}`} fill="none" stroke={c.suitD} strokeWidth="1.2" opacity="0.7" />
         {!mono && <path d={`M-6 ${-shY - 1} Q0 ${-shY + 3} 6 ${-shY - 1}`} fill="none" stroke="#fff" strokeWidth="2.2" />}
@@ -138,11 +138,11 @@ function Editorial({ P, B, c, look, mono = false, hat }) {
           </g>
         );
       })()}
-      <g transform={`rotate(${P.tail.toFixed(1)} ${head[0]} ${head[1] - 3})`}>
+      {!unisex && <g transform={`rotate(${P.tail.toFixed(1)} ${head[0]} ${head[1] - 3})`}>
         <path d={`M${head[0] - 4.5} ${head[1] - 3} C${head[0] - 9} ${head[1] + 10} ${head[0] - 3} ${head[1] + 22} ${head[0] + 1} ${head[1] + 30} C${head[0] + 6} ${head[1] + 20} ${head[0] + 7} ${head[1] + 8} ${head[0] + 4.5} ${head[1] - 3} Z`} fill={mono ? c.hair : 'url(#ed-hair)'} />
         {!mono && <path d={`M${head[0]} ${head[1]} Q${head[0] - 2} ${head[1] + 14} ${head[0] + 1} ${head[1] + 26}`} fill="none" stroke="#7a5238" strokeWidth="0.9" opacity="0.7" />}
         <rect x={head[0] - 4.5} y={head[1] - 3.5} width="9" height="3.5" rx="1.5" fill={c.suit} />
-      </g>
+      </g>}
       {front.map(arm)}
     </g>
   );
@@ -218,7 +218,7 @@ export default function Runner({ t, scan = 0, look = 0, variant = 'a', c }) {
   if (variant === 'sil') {
     // Dark silhouette: the tailored figure in one charcoal, outlined by the scene's light rim.
     const ink = '#2b2628';
-    return <g transform={`translate(0 ${P.bob.toFixed(2)})`}><Editorial P={P} B={B} look={look} mono hat={c.hat ?? '#d42a3c'} c={{ ...c, suit: ink, suitD: ink, pants: ink, hair: ink, skin: ink }} /></g>;
+    return <g transform={`translate(0 ${P.bob.toFixed(2)})`}><Editorial P={P} B={B} look={look} mono unisex hat={c.hat ?? '#d42a3c'} c={{ ...c, suit: ink, suitD: ink, pants: ink, hair: ink, skin: ink }} /></g>;
   }
   const { hipY, shY, sw, headY, headR } = B;
   const skin = c.skin ?? '#e0a27c';
