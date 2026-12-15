@@ -79,7 +79,7 @@ function BlocksLanding({ onOpen }) {
       <section className="landing__pitch">
         <Logo />
         <h1>Which property are you <em>pricing</em>?</h1>
-        <p className="landing__lede">See what the neighbors sold for.</p>
+        <p className="landing__lede">See what homes akin to yours sold for.</p>
         <SearchBar onSelect={onOpen} autoFocus />
         <Hint onOpen={onOpen} />
       </section>
@@ -112,7 +112,7 @@ function RedLanding({ onOpen }) {
       <div className="landing-red__inner">
         <Logo invert />
         <h1>Which property are you pricing?</h1>
-        <p className="landing-red__lede">See what the neighbors sold for.</p>
+        <p className="landing-red__lede">See what homes akin to yours sold for.</p>
         <SearchBar onSelect={onOpen} autoFocus />
         <Hint onOpen={onOpen} />
       </div>
