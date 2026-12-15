@@ -12,3 +12,26 @@
 /* Suburb scene: a still background picture with the moving picture laid exactly on top. */
 .scene--stack { position: relative; }
 .scene--stack > svg + svg { position: absolute; inset: 0; }
+
+/* Blending prototypes: the scene loses its card and melts into the page instead of sitting on it. */
+.landing--fade .scene, .landing--band .scene, .landing--sky .scene { border-radius: 0; box-shadow: none; background: none; }
+/* A: two columns, every edge of the scene dissolves into the page. */
+.landing--fade .scene { width: min(100%, 880px);
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent), linear-gradient(to bottom, transparent, #000 12%, #000 88%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent), linear-gradient(to bottom, transparent, #000 12%, #000 88%, transparent);
+  -webkit-mask-composite: source-in; mask-composite: intersect; }
+/* B: headline and search centred on top; the street runs out of the page below them. */
+.landing--band { grid-template-columns: 1fr; align-content: start; gap: 0; padding-bottom: 0; }
+.landing--band .landing__pitch { justify-self: center; text-align: center; max-width: 720px; position: relative; z-index: 1; }
+.landing--band .landing__pitch .search { margin-inline: auto; }
+.landing--band .landing__scene { margin: -40px calc(-1 * clamp(20px, 5vw, 80px)) 0; }
+.landing--band .scene { width: min(100%, 960px, 150vh - 560px);
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 18%, #000 82%, transparent), linear-gradient(to bottom, transparent, #000 16%, #000 92%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 18%, #000 82%, transparent), linear-gradient(to bottom, transparent, #000 16%, #000 92%, transparent);
+  -webkit-mask-composite: source-in; mask-composite: intersect; }
+/* C: the whole page becomes the evening sky, so the scene's sky has no edge to show. */
+.landing--sky { background: linear-gradient(180deg, #f4cfc8 0%, #fbe6df 45%, #fff7f1 75%, #f6f3f0 100%); }
+.landing--sky .scene { width: min(100%, 880px);
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 16%), linear-gradient(to bottom, transparent, #000 10%, #000 80%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 16%), linear-gradient(to bottom, transparent, #000 10%, #000 80%, transparent);
+  -webkit-mask-composite: source-in; mask-composite: intersect; }

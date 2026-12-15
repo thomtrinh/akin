@@ -143,10 +143,13 @@ const SCENES = {
   'runner-poly': () => <BrandChase runner="poly" />, 'runner-none': () => <BrandChase runner="none" />,
 };
 
+// Ways to blend the scene into the page, under review: /#blend-fade, /#blend-band, /#blend-sky.
+const BLENDS = { 'blend-fade': 'landing--fade', 'blend-band': 'landing--band', 'blend-sky': 'landing--sky' };
+
 function BlocksLanding({ onOpen, hash }) {
   const Scene = SCENES[hash] ?? SuburbChase;
   return (
-    <main className="landing">
+    <main className={`landing ${BLENDS[hash] ?? ''}`}>
       <section className="landing__pitch">
         <Logo />
         <h1>See what homes <em>akin</em> to yours sold for.</h1>

@@ -47,7 +47,7 @@ const GD = 6.5; // garage depth
 
 const C = {
   sky: ['#f4cfc8', '#fbe6df', '#fff7f1'],
-  sun: ['#ff7a6b', '#d42a3c', '#a51d2e'],
+  sun: ['#ffe680', '#ffb627', '#ff8c1a'], sunGlow: '#ffc247',
   hills: '#f1dcd5', hillsLine: '#e6b3ac', city: '#ead6ce',
   lawn: '#2f6b35', lawn2: '#29612f', haze: '#efe4d8',
   road: '#2b2628', dash: '#f6f3f0', curb: '#ece7e0', walk: '#e7e1d8', joint: '#cfc7bb', drive: '#ddd6cc',
@@ -93,7 +93,7 @@ const Backdrop = memo(function Backdrop() {
       <defs>
         <linearGradient id="sb-sky" x1="0" y1="0" x2="0" y2="1">{C.sky.map((c, i) => <stop key={i} offset={i / 2} stopColor={c} />)}</linearGradient>
         <linearGradient id="sb-sun" x1="0" y1="0" x2="0" y2="1">{C.sun.map((c, i) => <stop key={i} offset={i / 2} stopColor={c} />)}</linearGradient>
-        <radialGradient id="sb-glow"><stop offset="0.45" stopColor="#ff7a6b" stopOpacity="0.45" /><stop offset="1" stopColor="#ff7a6b" stopOpacity="0" /></radialGradient>
+        <radialGradient id="sb-glow"><stop offset="0.4" stopColor={C.sunGlow} stopOpacity="0.55" /><stop offset="1" stopColor={C.sunGlow} stopOpacity="0" /></radialGradient>
         <linearGradient id="sb-lawn" gradientUnits="userSpaceOnUse" x1="0" y1={HY} x2="0" y2="460">
           <stop offset="0" stopColor={C.haze} /><stop offset="0.1" stopColor="#7d9e76" /><stop offset="0.35" stopColor={C.lawn} /><stop offset="1" stopColor="#285f2e" />
         </linearGradient>
