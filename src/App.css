@@ -90,11 +90,14 @@ a:hover { color: var(--brand); }
 @keyframes tag-pop { 0% { opacity: 0; transform: translateY(6px) scale(0.7); } 5% { opacity: 1; transform: none; } 48% { opacity: 1; transform: none; } 56%, 100% { opacity: 0; transform: translateY(-4px); } }
 @keyframes halo { from { transform: scale(0.6); opacity: 1; } to { transform: scale(2.4); opacity: 0; } }
 @keyframes iso-bob { 50% { translate: 0 -4px; } }
+/* Reduced motion keeps the slow sweep and the prices fading in and out (they are the point of the
+   picture), and drops the pulses, bursts and bobbing. */
 @media (prefers-reduced-motion: reduce) {
-  .radar__sweep, .radar__ping, .radar__burst, .radar__halo { display: none; }
-  .radar__comp, .radar__tag, .radar__yours { animation: none; opacity: 1; }
-  .radar__comp { fill: var(--sold); }
+  .radar__ping, .radar__burst, .radar__halo { display: none; }
+  .radar__yours { animation: none; }
+  .radar__tag { animation-name: tag-fade; }
 }
+@keyframes tag-fade { 0%, 100% { opacity: 0; } 5%, 48% { opacity: 1; } 56% { opacity: 0; } }
 
 @media (max-width: 900px) {
   .landing { grid-template-columns: 1fr; }
