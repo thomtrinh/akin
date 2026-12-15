@@ -144,26 +144,32 @@ function HoloTag({ price, scale, th, extra }) {
   );
 }
 
-/* ---------- Houses built from wood, stone and plaster in neutral tones (the brand theme) ---------- */
+/* ---------- Houses in mixed woods (the brand theme) ---------- */
 const MATS = {
   oak: { kind: 'wood', fill: '#c9a77c', line: '#a88a63' },
   walnut: { kind: 'wood', fill: '#8b6a4e', line: '#6d523c' },
   cedar: { kind: 'wood', fill: '#b28462', line: '#8f674b' },
   ash: { kind: 'wood', fill: '#e6dfd3', line: '#cbc2b3' },
-  lime: { kind: 'stone', fill: '#dcd4c7', line: '#bdb3a4' },
-  grey: { kind: 'stone', fill: '#aaa49c', line: '#8a847c' },
-  sand: { kind: 'stone', fill: '#cfb897', line: '#b09a79' },
-  plaster: { kind: 'plain', fill: '#efe9e0', line: '#d8d0c4' },
+  pine: { kind: 'wood', fill: '#e2cda3', line: '#c4ad82' },
+  teak: { kind: 'wood', fill: '#a07650', line: '#7f5c3d' },
+  redwood: { kind: 'wood', fill: '#a3634c', line: '#804a37' },
+  charred: { kind: 'wood', fill: '#4a403b', line: '#2f2926' },
+  weathered: { kind: 'wood', fill: '#bdb4a7', line: '#9d9488' },
+  maple: { kind: 'wood', fill: '#d8bb8f', line: '#b99c70' },
 };
+/**
+ * Every house is a different mix of woods: siding direction (h = lap siding, v = board and batten),
+ * a lower band, a contrasting gable, trim, shutters, and roof.
+ */
 const STYLES = [
-  { type: 'gable', wall: 'oak', base: 'grey', roof: '#4b4745', H: 3.2, R: 2.2 },
-  { type: 'flat', wall: 'plaster', accent: 'walnut', roof: '#3a3536', H: 3.4 },
-  { type: 'gable', wall: 'lime', roof: '#5c4b3f', H: 3, R: 2.6, chimney: 'grey' },
-  { type: 'gable', wall: 'cedar', base: 'sand', roof: '#3a3536', H: 3.5, R: 1.9 },
-  { type: 'flat', wall: 'grey', accent: 'oak', roof: '#4b4745', H: 3 },
-  { type: 'gable', wall: 'ash', base: 'lime', roof: '#6b625b', H: 3.3, R: 2.4 },
-  { type: 'gable', wall: 'walnut', roof: '#4b4745', H: 3.1, R: 2, chimney: 'sand' },
-  { type: 'flat', wall: 'sand', accent: 'cedar', roof: '#3a3536', H: 3.6 },
+  { type: 'gable', wall: 'oak', dir: 'h', base: 'walnut', trim: '#f4efe6', shutters: '#6d523c', roof: '#4b4745', H: 3.2, R: 2.2, box: true },
+  { type: 'gable', wall: 'charred', dir: 'v', gableWood: 'cedar', trim: '#d8bb8f', roof: '#5a5552', H: 3.3, R: 2.6, flue: true },
+  { type: 'flat', wall: 'cedar', dir: 'v', accent: 'ash', trim: '#3a3536', roof: '#3a3536', H: 3.4 },
+  { type: 'gable', wall: 'ash', dir: 'h', base: 'teak', trim: '#ffffff', shutters: '#8f674b', roof: '#6b625b', H: 3.1, R: 2.3, box: true },
+  { type: 'gable', wall: 'redwood', dir: 'h', gableWood: 'pine', trim: '#f4efe6', roof: '#3a3536', H: 3.5, R: 1.9 },
+  { type: 'gable', wall: 'pine', dir: 'v', base: 'walnut', trim: '#4a403b', shutters: '#4a403b', roof: '#4b4745', H: 3.2, R: 2.4, flue: true },
+  { type: 'flat', wall: 'teak', dir: 'h', accent: 'charred', trim: '#e6dfd3', roof: '#3a3536', H: 3.1 },
+  { type: 'gable', wall: 'weathered', dir: 'h', base: 'cedar', gableWood: 'maple', trim: '#ffffff', shutters: '#a3634c', roof: '#5c4b3f', H: 3.3, R: 2.2, box: true },
 ];
 export const houseShape = (i) => {
   const st = STYLES[i % STYLES.length];
@@ -171,41 +177,69 @@ export const houseShape = (i) => {
 };
 
 /**
- * Texture for one flat face. `at(u, y)` gives the world point `u` along the face and `y` up it;
- * `width(y)` how wide the face is at that height (for gables). Wood gets plank lines, stone courses
- * with staggered joints, plaster nothing.
+ * Wood grain for one flat face. `at(u, y)` gives the world point `u` along the face and `y` up it.
+ * Lap siding (`dir` h) draws boards across, between `width(y)`; board and batten (`dir` v) draws
+ * battens up to `topAt(u)`.
  */
-function Texture({ at, U, y0, y1, width = () => [0, U], mat, z }) {
+function Texture({ at, U, y0, y1, width = () => [0, U], topAt = () => y1, mat, z, dir = 'h' }) {
   const m = MATS[mat];
-  if (m.kind === 'plain') return null;
   const sw = Math.max(0.4, (0.035 * F) / z);
+  const L = (a, b, key, w = sw) => {
+    const p = proj(...a), q = proj(...b);
+    return <line key={key} x1={p[0]} y1={p[1]} x2={q[0]} y2={q[1]} strokeWidth={w} />;
+  };
   const out = [];
-  const step = m.kind === 'wood' ? 0.26 : 0.36;
-  for (let y = y0 + step, k = 0; y < y1 - 0.05; y += step, k++) {
-    const [a, b] = width(y);
-    if (b - a < 0.2) continue;
-    out.push(<line key={`h${k}`} x1={proj(...at(a, y))[0]} y1={proj(...at(a, y))[1]} x2={proj(...at(b, y))[0]} y2={proj(...at(b, y))[1]} />);
-    if (m.kind === 'stone') {
-      for (let u = a + (k % 2 ? 0.35 : 0.7); u < b - 0.1; u += 0.7) {
-        const p = proj(...at(u, y)), q = proj(...at(u, Math.min(y + step, y1)));
-        out.push(<line key={`v${k}-${u.toFixed(2)}`} x1={p[0]} y1={p[1]} x2={q[0]} y2={q[1]} />);
-      }
+  if (dir === 'v') {
+    for (let u = 0.32, k = 0; u < U - 0.1; u += 0.32, k++) {
+      const top = Math.min(y1, topAt(u));
+      if (top - y0 > 0.1) out.push(L(at(u, y0), at(u, top), k, sw * 1.8));
+    }
+  } else {
+    for (let y = y0 + 0.24, k = 0; y < y1 - 0.05; y += 0.24, k++) {
+      const [a, b] = width(y);
+      if (b - a > 0.2) out.push(L(at(a, y), at(b, y), k));
     }
   }
-  return <g stroke={m.line} strokeWidth={sw}>{out}</g>;
+  return <g stroke={m.line}>{out}</g>;
 }
 
-/** A window on a face: dark frame, warm glass, a mullion. */
-function Pane({ at, u0, u1, v0, v1, z, glass = '#ffd9a3' }) {
+/** A window: trim surround and sill, dark frame, warm glass, mullion and transom, optional shutters. */
+function Pane({ at, u0, u1, v0, v1, z, glass = '#ffd9a3', trim, shutters, box }) {
   const q = (u, v) => proj(...at(u, v));
   const ring = (a, b, c, d) => [q(a, c), q(b, c), q(b, d), q(a, d)].map((p) => p.map((n) => n.toFixed(1)).join(',')).join(' ');
-  const i = 0.09;
+  const i = 0.09, lw = Math.max(0.6, (0.06 * F) / z);
   const [mx0, my0] = q((u0 + u1) / 2, v0 + i), [mx1, my1] = q((u0 + u1) / 2, v1 - i);
+  const ty = v0 + (v1 - v0) * 0.62;
+  const [tx0, ty0] = q(u0 + i, ty), [tx1, ty1] = q(u1 - i, ty);
+  const sw = (u1 - u0) * 0.36;
+  const shutter = (a, b) => (
+    <g>
+      <polygon points={ring(a, b, v0, v1)} fill={shutters} stroke="#2a2627" strokeOpacity="0.4" strokeWidth={lw * 0.6} />
+      {[0.2, 0.4, 0.6, 0.8].map((k) => {
+        const [x0, y0] = q(a + 0.05, v0 + (v1 - v0) * k), [x1, y1] = q(b - 0.05, v0 + (v1 - v0) * k);
+        return <line key={k} x1={x0} y1={y0} x2={x1} y2={y1} stroke="#000" strokeOpacity="0.25" strokeWidth={lw * 0.6} />;
+      })}
+    </g>
+  );
   return (
     <g>
+      {shutters && shutter(u0 - 0.12 - sw, u0 - 0.12)}
+      {shutters && shutter(u1 + 0.12, u1 + 0.12 + sw)}
+      {trim && <polygon points={ring(u0 - 0.1, u1 + 0.1, v0 - 0.1, v1 + 0.12)} fill={trim} />}
       <polygon points={ring(u0, u1, v0, v1)} fill="#3a3536" />
       <polygon points={ring(u0 + i, u1 - i, v0 + i, v1 - i)} fill={glass} />
-      <line x1={mx0} y1={my0} x2={mx1} y2={my1} stroke="#3a3536" strokeWidth={Math.max(0.6, (0.06 * F) / z)} />
+      <line x1={mx0} y1={my0} x2={mx1} y2={my1} stroke="#3a3536" strokeWidth={lw} />
+      {v1 - v0 > 0.9 && <line x1={tx0} y1={ty0} x2={tx1} y2={ty1} stroke="#3a3536" strokeWidth={lw} />}
+      {trim && <polygon points={ring(u0 - 0.2, u1 + 0.2, v0 - 0.2, v0 - 0.08)} fill={trim} stroke="#000" strokeOpacity="0.2" strokeWidth={lw * 0.5} />}
+      {box && (
+        <g>
+          <polygon points={ring(u0 - 0.05, u1 + 0.05, v0 - 0.55, v0 - 0.22)} fill="#6d523c" />
+          {Array.from({ length: 7 }, (_, k) => {
+            const [fx, fy] = q(u0 + ((u1 - u0) * (k + 0.5)) / 7, v0 - 0.18);
+            return <circle key={k} cx={fx} cy={fy} r={Math.max(0.8, (0.1 * F) / z)} fill={k % 3 === 1 ? '#d42a3c' : '#7f9b6a'} />;
+          })}
+        </g>
+      )}
     </g>
   );
 }
@@ -218,103 +252,149 @@ function MaterialBody({ h, X, s, W, D, Z }) {
   const front = (u, y) => [X + s * u, y, Z];
   const side = (u, y) => [X, y, Z + u];
   const gable = st.type === 'gable';
+  const top = gable ? H : H + R;
   const frontPts = gable
     ? [[X, 0, Z], [X + s * W, 0, Z], [X + s * W, H, Z], [X + (s * W) / 2, H + R, Z], [X, H, Z]]
     : [[X, 0, Z], [X + s * W, 0, Z], [X + s * W, H + R, Z], [X, H + R, Z]];
   const gableWidth = (y) => (y <= H ? [0, W] : [(W / 2) * ((y - H) / R), W - (W / 2) * ((y - H) / R)]);
+  const gableTop = (u) => (gable ? H + R * (1 - Math.abs(u - W / 2) / (W / 2)) : H + R);
   const edge = '#3a3536';
   const ew = Math.max(0.5, (0.04 * F) / Z);
+  const trimW = Math.max(1, (0.14 * F) / Z);
+  const ov = 0.35; // eave overhang toward the street
   return (
     <g strokeLinejoin="round">
       <polygon points={poly([X - s * 0.9, 0, Z - 1.2], [X + s * (W + 1.5), 0, Z - 1.2], [X + s * (W + 1.5), 0, Z + D + 1.2], [X - s * 0.9, 0, Z + D + 1.2])} fill="#dfe0cc" />
       <polygon points={poly([X - s * 0.9, 0, Z + 2.3], [X, 0, Z + 2.3], [X, 0, Z + 3.2], [X - s * 0.9, 0, Z + 3.2])} fill="#e9e2d6" />
-      {/* road-facing side */}
-      <polygon points={poly(side(0, 0), side(D, 0), side(D, gable ? H : H + R), side(0, gable ? H : H + R))} fill={wall.fill} stroke={edge} strokeWidth={ew} />
-      <Texture at={side} U={D} y0={BH} y1={gable ? H : H + R} mat={st.wall} z={Z + D / 2} />
+      {/* street-facing side */}
+      <polygon points={poly(side(0, 0), side(D, 0), side(D, top), side(0, top))} fill={wall.fill} stroke={edge} strokeWidth={ew} />
+      <Texture at={side} U={D} y0={BH} y1={top} mat={st.wall} dir={st.dir} z={Z + D / 2} />
       {base && <polygon points={poly(side(0, 0), side(D, 0), side(D, BH), side(0, BH))} fill={base.fill} />}
-      {base && <Texture at={side} U={D} y0={0} y1={BH} mat={st.base} z={Z + D / 2} />}
-      {accent && <polygon points={poly(side(D * 0.55, 0), side(D, 0), side(D, H + R), side(D * 0.55, H + R))} fill={accent.fill} />}
-      {accent && <Texture at={(u, y) => side(D * 0.55 + u, y)} U={D * 0.45} y0={0} y1={H + R} mat={st.accent} z={Z + D / 2} />}
-      <polygon points={poly(side(0, 0), side(D, 0), side(D, gable ? H : H + R), side(0, gable ? H : H + R))} fill="#000" opacity="0.07" />
-      <Pane at={side} u0={0.7} u1={1.9} v0={1.1} v1={2.3} z={Z + 1.3} />
-      <Pane at={side} u0={2.3} u1={3.2} v0={0} v1={2.2} z={Z + 2.7} glass="#6b523d" />
-      {/* roof */}
+      {base && <Texture at={side} U={D} y0={0} y1={BH} mat={st.base} dir={st.dir === 'h' ? 'v' : 'h'} z={Z + D / 2} />}
+      {accent && <polygon points={poly(side(D * 0.55, 0), side(D, 0), side(D, top), side(D * 0.55, top))} fill={accent.fill} />}
+      {accent && <Texture at={(u, y) => side(D * 0.55 + u, y)} U={D * 0.45} y0={0} y1={top} mat={st.accent} dir={st.dir === 'h' ? 'v' : 'h'} z={Z + D / 2} />}
+      <polygon points={poly(side(0, 0), side(D, 0), side(D, top), side(0, top))} fill="#000" opacity="0.07" />
+      <polygon points={poly(side(0, top - 0.35), side(D, top - 0.35), side(D, top), side(0, top))} fill="#000" opacity="0.14" />
+      <Pane at={side} u0={0.7} u1={1.8} v0={1.1} v1={2.3} z={Z + 1.3} trim={st.trim} />
+      {/* front door: trim, panels, knob, light, awning and step */}
+      <Pane at={side} u0={2.35} u1={3.15} v0={0} v1={2.15} z={Z + 2.7} glass="#6b523d" trim={st.trim} />
+      {(() => {
+        const [kx, ky] = proj(...side(3.0, 1.05)), [lx, ly] = proj(...side(3.45, 1.8));
+        const k = F / depth(1, Z + 3);
+        return (
+          <g>
+            <circle cx={kx} cy={ky} r={Math.max(0.8, 0.05 * k)} fill="#e8c46a" />
+            <circle cx={lx} cy={ly} r={Math.max(1.4, 0.1 * k)} fill="#ffd9a3" />
+            <circle cx={lx} cy={ly} r={Math.max(3, 0.3 * k)} fill="#ffd9a3" opacity="0.3" />
+          </g>
+        );
+      })()}
+      <polygon points={poly(side(2.05, 2.5), side(3.45, 2.5), [X - s * 0.7, 2.25, Z + 3.45], [X - s * 0.7, 2.25, Z + 2.05])} fill={st.roof} stroke={edge} strokeWidth={ew} />
+      <polygon points={poly([X - s * 0.7, 2.25, Z + 2.05], [X - s * 0.7, 2.25, Z + 3.45], [X - s * 0.7, 2.13, Z + 3.45], [X - s * 0.7, 2.13, Z + 2.05])} fill={st.trim} />
+      <polygon points={poly([X - s * 0.5, 0.15, Z + 2.15], [X - s * 0.5, 0.15, Z + 3.35], [X, 0.15, Z + 3.35], [X, 0.15, Z + 2.15])} fill="#d8d0c4" />
+      <polygon points={poly([X - s * 0.5, 0, Z + 2.15], [X - s * 0.5, 0, Z + 3.35], [X - s * 0.5, 0.15, Z + 3.35], [X - s * 0.5, 0.15, Z + 2.15])} fill="#bdb3a4" />
+      {/* roof with an overhang, shingle courses, a ridge cap and a fascia board */}
       {gable ? (
         <g>
-          <polygon points={poly([X, H, Z], [X, H, Z + D], [X + (s * W) / 2, H + R, Z + D], [X + (s * W) / 2, H + R, Z])} fill={st.roof} stroke={edge} strokeWidth={ew} />
-          {[0.25, 0.5, 0.75].map((k) => (
-            <polyline key={k} points={poly([X + (s * W * k) / 2, H + R * k, Z], [X + (s * W * k) / 2, H + R * k, Z + D])} fill="none" stroke="#000" strokeOpacity="0.18" strokeWidth={ew} />
-          ))}
+          <polygon points={poly([X - s * ov, H - 0.2, Z], [X - s * ov, H - 0.2, Z + D], [X + (s * W) / 2, H + R, Z + D], [X + (s * W) / 2, H + R, Z])} fill={st.roof} stroke={edge} strokeWidth={ew} />
+          {[0.2, 0.4, 0.6, 0.8].map((k) => {
+            const x = X - s * ov + s * (W / 2 + ov) * k, y = H - 0.2 + (R + 0.2) * k;
+            return <polyline key={k} points={poly([x, y, Z], [x, y, Z + D])} fill="none" stroke="#000" strokeOpacity="0.2" strokeWidth={ew} />;
+          })}
+          <polyline points={poly([X + (s * W) / 2, H + R, Z], [X + (s * W) / 2, H + R, Z + D])} fill="none" stroke="#2a2627" strokeWidth={ew * 2.5} />
+          <polyline points={poly([X - s * ov, H - 0.2, Z], [X - s * ov, H - 0.2, Z + D])} fill="none" stroke={st.trim} strokeWidth={trimW} />
         </g>
       ) : (
-        <polygon points={poly([X, H + R, Z], [X, H + R, Z + D], [X + s * W, H + R, Z + D], [X + s * W, H + R, Z])} fill={st.roof} stroke={edge} strokeWidth={ew} />
+        <g>
+          <polygon points={poly([X - s * ov, H + R, Z], [X - s * ov, H + R, Z + D], [X + s * W, H + R, Z + D], [X + s * W, H + R, Z])} fill={st.roof} stroke={edge} strokeWidth={ew} />
+          <polygon points={poly([X - s * ov, H + R, Z], [X - s * ov, H + R, Z + D], [X - s * ov, H + R - 0.25, Z + D], [X - s * ov, H + R - 0.25, Z])} fill={st.trim} />
+        </g>
       )}
-      {st.chimney && (() => {
-        const cx = X + s * W * 0.7, cz = Z + D * 0.55, top = H + R * 0.6 + 1.1;
-        return <polygon points={poly([cx, H + R * 0.4, cz], [cx + s * 0.7, H + R * 0.4, cz], [cx + s * 0.7, top, cz], [cx, top, cz])} fill={MATS[st.chimney].fill} stroke={edge} strokeWidth={ew} />;
+      {st.flue && (() => {
+        const cx = X + s * W * 0.68, cz = Z + D * 0.55, y0 = H + R * 0.5, y1 = H + R * 0.5 + 0.9;
+        const [a, b] = [proj(cx, y0, cz), proj(cx, y1, cz)], k = F / depth(y1, cz);
+        return (
+          <g>
+            <line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke="#2a2627" strokeWidth={Math.max(1.5, 0.18 * k)} />
+            <line x1={b[0] - 0.16 * k} y1={b[1]} x2={b[0] + 0.16 * k} y2={b[1]} stroke="#2a2627" strokeWidth={Math.max(1.5, 0.08 * k)} />
+          </g>
+        );
       })()}
       {/* front face */}
       <polygon points={poly(...frontPts)} fill={wall.fill} stroke={edge} strokeWidth={ew} />
-      <Texture at={front} U={W} y0={BH} y1={gable ? H + R : H + R} width={gable ? gableWidth : undefined} mat={st.wall} z={Z} />
+      <Texture at={front} U={W} y0={BH} y1={H + R} width={gable ? gableWidth : undefined} topAt={gableTop} mat={st.wall} dir={st.dir} z={Z} />
+      {gable && st.gableWood && (
+        <g>
+          <polygon points={poly(front(0, H), front(W / 2, H + R), front(W, H))} fill={MATS[st.gableWood].fill} />
+          <Texture at={front} U={W} y0={H} y1={H + R} topAt={gableTop} mat={st.gableWood} dir="v" z={Z} />
+          <polyline points={poly(front(0.1, H), front(W - 0.1, H))} fill="none" stroke={st.trim} strokeWidth={trimW} />
+        </g>
+      )}
       {base && <polygon points={poly(front(0, 0), front(W, 0), front(W, BH), front(0, BH))} fill={base.fill} stroke={edge} strokeWidth={ew} />}
-      {base && <Texture at={front} U={W} y0={0} y1={BH} mat={st.base} z={Z} />}
-      {gable && <polyline points={poly([X - s * 0.3, H - 0.15, Z], [X + (s * W) / 2, H + R + 0.15, Z], [X + s * (W + 0.3), H - 0.15, Z])} fill="none" stroke={st.roof} strokeWidth={Math.max(1, (0.22 * F) / Z)} strokeLinejoin="round" />}
+      {base && <Texture at={front} U={W} y0={0} y1={BH} mat={st.base} dir={st.dir === 'h' ? 'v' : 'h'} z={Z} />}
+      {base && <polyline points={poly(front(0, BH), front(W, BH))} fill="none" stroke={st.trim} strokeWidth={trimW * 0.7} />}
+      {/* corner boards */}
+      <polygon points={poly(front(0, 0), front(0.16, 0), front(0.16, top), front(0, top))} fill={st.trim} />
+      <polygon points={poly(front(W - 0.16, 0), front(W, 0), front(W, top), front(W - 0.16, top))} fill={st.trim} />
+      {gable && <polyline points={poly([X - s * ov, H - 0.2, Z], [X + (s * W) / 2, H + R + 0.15, Z], [X + s * (W + ov), H - 0.2, Z])} fill="none" stroke={st.roof} strokeWidth={Math.max(1, (0.24 * F) / Z)} strokeLinejoin="round" />}
+      {gable && <polyline points={poly([X - s * (ov - 0.08), H - 0.32, Z], [X + (s * W) / 2, H + R - 0.02, Z], [X + s * (W + ov - 0.08), H - 0.32, Z])} fill="none" stroke={st.trim} strokeWidth={trimW * 0.8} strokeLinejoin="round" />}
       {gable ? (
         <g>
-          <Pane at={front} u0={W * 0.18} u1={W * 0.42} v0={1.15} v1={2.35} z={Z} />
-          <Pane at={front} u0={W * 0.58} u1={W * 0.82} v0={1.15} v1={2.35} z={Z} />
-          <Pane at={front} u0={W * 0.43} u1={W * 0.57} v0={H + 0.25} v1={H + 0.95} z={Z} />
+          <Pane at={front} u0={W * 0.2} u1={W * 0.4} v0={1.2} v1={2.4} z={Z} trim={st.trim} shutters={st.shutters} box={st.box} />
+          <Pane at={front} u0={W * 0.6} u1={W * 0.8} v0={1.2} v1={2.4} z={Z} trim={st.trim} shutters={st.shutters} box={st.box} />
+          <Pane at={front} u0={W * 0.44} u1={W * 0.56} v0={H + 0.3} v1={H + 0.95} z={Z} trim={st.trim} />
         </g>
       ) : (
         <g>
-          <Pane at={front} u0={W * 0.12} u1={W * 0.62} v0={0.7} v1={H - 0.2} z={Z} />
-          <Pane at={front} u0={W * 0.7} u1={W * 0.88} v0={1.2} v1={H - 0.2} z={Z} />
+          <Pane at={front} u0={W * 0.12} u1={W * 0.6} v0={0.7} v1={H - 0.25} z={Z} trim={st.trim} />
+          <Pane at={front} u0={W * 0.7} u1={W * 0.86} v0={1.2} v1={H - 0.25} z={Z} trim={st.trim} />
         </g>
       )}
-      {!gable && <polyline points={poly([X, H + R, Z], [X + s * W, H + R, Z])} fill="none" stroke={edge} strokeWidth={ew * 2.2} />}
+      {!gable && <polyline points={poly([X - s * ov, H + R, Z], [X + s * W, H + R, Z])} fill="none" stroke={edge} strokeWidth={ew * 2.2} />}
     </g>
   );
 }
 
 /**
  * A traditional kerbside mailbox: a long tunnel-shaped box (flat sides, arched top) on a wooden post,
- * running along the street, with a red flag on the far side that swings up once the house is scanned.
+ * pointing at the street with its door facing the road, and a red flag that swings up once the house is scanned.
  */
 function Mailbox({ s, z, up }) {
-  const x = s * 4.35; // centre of the box, just off the road
-  const L = 0.6, Wd = 0.2, Hs = 0.14, top = 1.02; // length (along the street), width, wall height, base height
+  const L = 0.6, Wd = 0.24, Hs = 0.15, top = 1.02; // length (toward the street), width, wall height, base height
+  const xc = s * 4.35, xa = xc - s * L / 2, xb = xc + s * L / 2; // xa: the door end, facing the road
   const r = Wd / 2;
-  const z0 = z - L / 2, z1 = z + L / 2;
-  const arch = (zz) => Array.from({ length: 7 }, (_, i) => {
-    const a = (Math.PI * i) / 6; // 0 = road side, π = far side
-    return [x - s * r * Math.cos(a), top + Hs + r * Math.sin(a), zz];
+  const arch = (xx) => Array.from({ length: 9 }, (_, i) => {
+    const a = (Math.PI * i) / 8; // 0 = camera side, π = far side
+    return [xx, top + Hs + r * Math.sin(a), z - r * Math.cos(a)];
   });
-  const near = arch(z0), far = arch(z1);
+  const door = arch(xa), back = arch(xb);
   const k = F / depth(top, z);
   const ew = Math.max(0.4, 0.012 * k);
-  // the end facing the camera: walls plus the arch
-  const endFace = [[x - s * r, top, z0], ...near, [x + s * r, top, z0]];
-  // the flag: a lever pivoting on the far side, lying along the box when down, upright when up
-  const piv = [x + s * (r + 0.015), top + Hs * 0.6, z];
+  const endFace = [[xa, top, z - r], ...door, [xa, top, z + r]];
+  // the flag pivots on the far side: down it lies along the box, up it stands upright
+  const piv = [xc + s * 0.06, top + Hs * 0.6, z + r + 0.015];
   const ang = (up * Math.PI) / 2;
-  const tip = [piv[0], piv[1] + Math.sin(ang) * 0.3, piv[2] - Math.cos(ang) * 0.3];
-  const mid = [piv[0], piv[1] + Math.sin(ang) * 0.2, piv[2] - Math.cos(ang) * 0.2];
+  const tip = [piv[0] + s * Math.cos(ang) * 0.3, piv[1] + Math.sin(ang) * 0.3, piv[2]];
+  const mid = [piv[0] + s * Math.cos(ang) * 0.2, piv[1] + Math.sin(ang) * 0.2, piv[2]];
   const [px0, py0] = proj(...piv), [px1, py1] = proj(...tip), [pm0, pm1] = proj(...mid);
-  const [gx, gy] = proj(x, 0, z), [gx2, gy2] = proj(x, top, z);
+  const [gx, gy] = proj(xc, 0, z), [gx2, gy2] = proj(xc, top, z);
+  const [hx, hy] = proj(xa, top + Hs * 0.7, z);
   return (
     <g strokeLinejoin="round">
       <ellipse cx={gx} cy={gy} rx={0.35 * k} ry={0.1 * k} fill="#000" opacity="0.1" />
       <line x1={gx} y1={gy} x2={gx2} y2={gy2} stroke="#6d523c" strokeWidth={0.09 * k} strokeLinecap="round" />
-      <polygon points={poly([x - s * 0.06, top - 0.04, z0 + 0.05], [x + s * 0.06, top - 0.04, z0 + 0.05], [x + s * 0.06, top - 0.04, z1 - 0.05], [x - s * 0.06, top - 0.04, z1 - 0.05])} fill="#5a4636" />
-      {/* road-side wall */}
-      <polygon points={poly([x - s * r, top, z0], [x - s * r, top, z1], [x - s * r, top + Hs, z1], [x - s * r, top + Hs, z0])} fill="#3f3b3a" stroke="#2a2627" strokeWidth={ew} />
-      {/* arched top: the strip between the near and far arches */}
-      <polygon points={poly(...near, ...[...far].reverse())} fill="#5b5654" stroke="#2a2627" strokeWidth={ew} />
-      <polyline points={poly([x, top + Hs + r, z0], [x, top + Hs + r, z1])} fill="none" stroke="#fff" strokeOpacity="0.25" strokeWidth={ew * 1.5} />
-      {/* the door end */}
-      <polygon points={poly(...endFace)} fill="#4a4544" stroke="#2a2627" strokeWidth={ew} />
+      <polygon points={poly([xa + s * 0.05, top - 0.04, z - 0.07], [xb - s * 0.05, top - 0.04, z - 0.07], [xb - s * 0.05, top - 0.04, z + 0.07], [xa + s * 0.05, top - 0.04, z + 0.07])} fill="#5a4636" />
+      {/* flag behind the box */}
       <line x1={px0} y1={py0} x2={pm0} y2={pm1} stroke="#d42a3c" strokeWidth={Math.max(1, 0.025 * k)} strokeLinecap="round" />
       <line x1={pm0} y1={pm1} x2={px1} y2={py1} stroke="#d42a3c" strokeWidth={Math.max(2, 0.07 * k)} strokeLinecap="round" />
+      {/* side wall facing the camera */}
+      <polygon points={poly([xa, top, z - r], [xb, top, z - r], [xb, top + Hs, z - r], [xa, top + Hs, z - r])} fill="#3f3b3a" stroke="#2a2627" strokeWidth={ew} />
+      {/* arched top */}
+      <polygon points={poly(...door, ...[...back].reverse())} fill="#5b5654" stroke="#2a2627" strokeWidth={ew} />
+      <polyline points={poly([xa, top + Hs + r * 0.92, z - r * 0.38], [xb, top + Hs + r * 0.92, z - r * 0.38])} fill="none" stroke="#fff" strokeOpacity="0.3" strokeWidth={ew * 1.5} />
+      {/* the door, facing the street */}
+      <polygon points={poly(...endFace)} fill="#4a4544" stroke="#2a2627" strokeWidth={ew} />
+      <circle cx={hx} cy={hy} r={Math.max(0.6, 0.02 * k)} fill="#d9d2ca" />
     </g>
   );
 }
@@ -422,7 +502,7 @@ function House({ h, Z, scanP, th, t }) {
 function FutureChase({ theme, runner }) {
   const t = useClock();
   const th = { ...THEMES[theme], key: theme };
-  const cz = (t * 8.4) % SPAN;
+  const cz = (t * 11) % SPAN;
   const houses = CHASE_HOUSES.map((h) => ({ h, Z: ((((h.zw - cz - 2) % SPAN) + SPAN) % SPAN) + 2 })).sort((a, b) => b.Z - a.Z);
   const scanning = houses.find(({ Z }) => Z > 14 && Z < 22);
   const scanP = scanning ? (22 - scanning.Z) / 8 : 0;

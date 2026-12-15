@@ -7,7 +7,7 @@
  * Feet at (0, 0), about 126 units tall. `scan` raises the left (-1) or right (1) hand with a phone.
  */
 
-const STRIDES_PER_S = 3.3;
+const STRIDES_PER_S = 3.9;
 const lerp = (a, b, k) => a + (b - a) * k;
 const pt = ([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`;
 
