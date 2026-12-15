@@ -55,7 +55,9 @@ a:hover { color: var(--brand); }
 .landing__pitch { max-width: 540px; justify-self: end; width: 100%; }
 .landing h1 { font-size: clamp(2.3rem, 4.4vw, 3.8rem); line-height: 1.02; letter-spacing: -0.04em; text-wrap: balance; }
 .landing h1 em { font-style: normal; color: var(--brand); }
-.landing h1 { margin-bottom: 32px; }
+.landing h1 { margin-bottom: 18px; }
+.landing__lede { margin: 0 0 30px; max-width: 44ch; font-size: 1.15rem; line-height: 1.45; color: var(--muted); text-wrap: pretty; }
+.landing--band .landing__lede { margin-inline: auto; }
 /* The radar: a tilted street map fading at the edges, rings, a sweep, and sales that light up as it passes. */
 .landing__scene { display: grid; place-items: center; }
 .radar { position: relative; width: min(100%, 640px, 82vh); aspect-ratio: 1; }

@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { SOLD, clamp, pop, useClock } from './LandingScenes.jsx';
 import { moneyShort } from '../lib/format.js';
-import Runner from './Runner.jsx';
+import { RunnerFigure, runnerPose } from './Runner3D.jsx';
 
 /*
  * The landing scene: seen from up behind her, a realtor runs down a suburban street. Each house she
@@ -33,7 +33,7 @@ const segs = (list) => list.map(([a, b]) => `M${pt(a)}L${pt(b)}`).join('');
 const SPEED = 11; // metres per second
 const GAP = 7; // metres between one house and the next (they alternate sides, so 14 m along each side)
 const SPAN = 8 * GAP; // the street repeats after this many metres
-const RUNNER_Z = 7.8;
+const RUNNER_Z = 6.8; // as close to the camera as fits in the picture, at true size
 const SCAN_FAR = 30, SCAN_LEN = 9; // a house is scanned while it is this far ahead (metres)
 const LASER = [0.02, 0.13]; // the part of a house's scan in which the laser travels from her eye to the roof
 const sweepAt = (scanP) => clamp((scanP - LASER[1]) / 0.57, 0, 1);
@@ -400,15 +400,18 @@ function Laser({ eye, hit, scanP, sc }) {
   );
 }
 
-/** The scene. `runner`: 'sil' (default), another Runner variant, or 'none'. */
+/** The scene. `runner`: shown by default; 'none' hides her. */
 export default function SuburbChase({ runner = 'sil' }) {
   const t = useClock();
   const cz = (t * SPEED) % SPAN;
   const houses = HOUSES.map((h) => ({ h, Z: ((((h.zw - cz - 2) % SPAN) + SPAN) % SPAN) + 2 })).sort((a, b) => b.Z - a.Z);
   const scanning = houses.find(({ Z }) => Z > SCAN_FAR - SCAN_LEN && Z < SCAN_FAR);
   const scanP = scanning ? (SCAN_FAR - scanning.Z) / SCAN_LEN : 0;
-  const [fx, fy] = proj(0, 0, RUNNER_Z);
-  const sc = (1.75 * 2 * F) / depth(0, RUNNER_Z) / 126; // drawn about twice life size so she reads clearly
+  // The runner is posed in metres and seen through the same camera as the street, so she is to scale.
+  const pose = runnerPose(t);
+  const bodyP = (q) => proj(q[0], q[1], RUNNER_Z + q[2]);
+  const bodyK = (q) => F / depth(q[1], RUNNER_Z + q[2]);
+  const sc = bodyK(pose.head) / 100; // size of the eye glow
   const look = 0; // she keeps her head still; only her eyes fire the laser
 
   const dashes = [], joints = [];
@@ -424,9 +427,8 @@ export default function SuburbChase({ runner = 'sil' }) {
   let laser = null;
   if (scanning && runner !== 'none' && scanP > LASER[0] && scanP < LASER[1] + 0.1) {
     const b = bounds(scanning.h, scanning.Z);
-    laser = <Laser eye={[fx, fy - 112 * sc * 0.94]} hit={[(b.x0 + b.x1) / 2, b.y0]} scanP={scanP} sc={sc} />;
+    laser = <Laser eye={bodyP(pose.head)} hit={[(b.x0 + b.x1) / 2, b.y0]} scanP={scanP} sc={sc} />;
   }
-  const runnerProps = { t, variant: runner, look, c: C.you };
   return (
     <div className="scene scene--stack">
       <Backdrop />
@@ -455,14 +457,7 @@ export default function SuburbChase({ runner = 'sil' }) {
         })}
         {laser}
         {runner !== 'none' && (
-          <g>
-            <g transform={`translate(${fx.toFixed(1)} ${fy.toFixed(1)}) scale(${sc.toFixed(3)} ${(sc * 0.94).toFixed(3)})`}>
-              {/* a white outline: the same figure drawn underneath with a thick white edge */}
-              <g stroke="#fff" strokeWidth="13" strokeLinejoin="round" opacity="0.14"><Runner {...runnerProps} /></g>
-              <g stroke="#fff" strokeWidth="6" strokeLinejoin="round"><Runner {...runnerProps} /></g>
-              <Runner {...runnerProps} />
-            </g>
-          </g>
+          <RunnerFigure pose={pose} P={bodyP} k={bodyK} />
         )}
       </svg>
     </div>
