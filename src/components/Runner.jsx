@@ -55,7 +55,7 @@ function Phone({ at, glow }) {
   );
 }
 
-export default function Runner({ t, scan = 0, variant = 'a', c }) {
+export default function Runner({ t, scan = 0, look = 0, variant = 'a', c }) {
   const B = BUILD[variant] ?? BUILD.a;
   const P = pose(t, scan, B);
   const { hipY, shY, sw, headY, headR } = B;
@@ -89,7 +89,7 @@ export default function Runner({ t, scan = 0, variant = 'a', c }) {
     ? `M${-sw - 3} ${-shY + 4} Q0 ${-shY - 4} ${sw + 3} ${-shY + 4} L${sw + 1} ${-hipY + 6} Q0 ${-hipY + 10} ${-sw - 1} ${-hipY + 6} Z`
     : `M${-sw - 2} ${-shY + 3} Q0 ${-shY - 3} ${sw + 2} ${-shY + 3} L${11} ${-hipY - 8} L${13} ${-hipY + 7} Q0 ${-hipY + 10} ${-13} ${-hipY + 7} L${-11} ${-hipY - 8} Z`;
 
-  const head = [P.sway * 0.4, -headY];
+  const head = [P.sway * 0.4 + look * 2.5, -headY]; // `look` turns her head toward the house she is scanning
   return (
     <g transform={`translate(0 ${P.bob.toFixed(2)})`}>
       {legsDrawn}

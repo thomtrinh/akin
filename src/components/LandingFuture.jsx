@@ -30,7 +30,7 @@ const THEMES = {
     sky: ['#f4cfc8', '#fbe6df', '#fff7f1'], stars: false,
     sun: { stops: ['#ff7a6b', '#d42a3c', '#a51d2e'], stripes: true, r: 70 },
     hills: { fill: '#f1dcd5', stroke: '#e6b3ac' },
-    ground: '#f3eee9', grid: '#d42a3c', gridOpacity: 0.16,
+    ground: '#f3eee9', grid: '#b9ab9c', gridOpacity: 0.3,
     road: '#2b2628', edge: '#d42a3c', dash: '#f6f3f0',
     house: { wall: '#fffdfa', side: '#ece2d9', roof: '#3a3335', stroke: ['#d42a3c', '#3a3335'], window: '#ffcf8a', glow: 0.7 }, materials: true,
     lamp: '#d42a3c',
@@ -40,6 +40,7 @@ const THEMES = {
     palms: true, skyline: true, streaks: true, sparkle: true, scrollStripes: true,
     palm: { rim: '#4a3c32', trunk: '#8b6a4e', frond: '#5f8a5a' }, city: { fill: '#e8d3cb', win: '#ffffff', win2: '#d42a3c' },
     streak: '#d42a3c', horizon: '#d42a3c', sunGlow: '#ff7a6b', sparkleColor: '#d42a3c',
+    edge: null, streaks: false, palms: false, mailboxes: true, eyeScan: true,
   },
   /** Synthwave night: magenta and cyan neon, a striped sunset, a glowing grid. */
   neon: {
@@ -275,13 +276,32 @@ function MaterialBody({ h, X, s, W, D, Z }) {
   );
 }
 
+/** A mailbox at the kerb: wooden post, charcoal box, red flag that swings up once the house is scanned. */
+function Mailbox({ s, z, up }) {
+  const x = s * 4.4;
+  const k = F / depth(1, z);
+  const [bx, by] = proj(x, 0, z), [tx, ty] = proj(x, 1.05, z);
+  const w = 0.34 * k, h = 0.32 * k;
+  return (
+    <g>
+      <ellipse cx={bx} cy={by} rx={0.3 * k} ry={0.08 * k} fill="#000" opacity="0.12" />
+      <line x1={bx} y1={by} x2={tx} y2={ty} stroke="#6d523c" strokeWidth={0.1 * k} strokeLinecap="round" />
+      <path d={`M${tx - w / 2} ${ty} v${-h * 0.55} a${w / 2} ${h * 0.45} 0 0 1 ${w} 0 v${h * 0.55} z`} fill="#4b4745" stroke="#2f2b2c" strokeWidth={Math.max(0.5, 0.02 * k)} />
+      <g transform={`translate(${(tx + s * (w / 2 + 0.02 * k)).toFixed(1)} ${(ty - h * 0.25).toFixed(1)}) rotate(${(s * 90 * (1 - up)).toFixed(1)})`}>
+        <rect x={-0.025 * k} y={-0.36 * k} width={0.05 * k} height={0.36 * k} fill="#d42a3c" />
+        <rect x={s > 0 ? 0 : -0.14 * k} y={-0.36 * k} width={0.14 * k} height={0.1 * k} fill="#d42a3c" />
+      </g>
+    </g>
+  );
+}
+
 function House({ h, Z, scanP, th, t }) {
   const c = th.house;
   const stroke = c.stroke[h.i % 2];
   const s = h.side, X = s * 7.6, W = 7.5, D = 5.5;
   const { H, R } = th.materials ? houseShape(h.i) : { H: 3 + (h.i % 3) * 0.35, R: 2 + (h.i % 2) * 0.5 };
   const fog = clamp((SPAN - Z) / 12, 0, 1) * clamp((Z - 3.4) / 1.6, 0, 1);
-  const tagScale = clamp(11 / Z, 0.4, 1) * pop(clamp((22 - Z) / 8, 0, 1), 0.55, 0.2) * clamp((Z - 9) / 3, 0, 1);
+  const tagScale = clamp(11 / Z, 0.4, 1) * pop(clamp((22 - Z) / 8, 0, 1), th.eyeScan ? 0.72 : 0.55, 0.2) * clamp((Z - 9) / 3, 0, 1);
   const [tx, ty] = proj(X + (s * W) / 2, H + R + 0.6, Z);
   const front = [[X, 0, Z], [X + s * W, 0, Z], [X + s * W, H, Z], [X + (s * W) / 2, H + R, Z], [X, H, Z]];
   const lz = Z - 1.6;
@@ -314,15 +334,30 @@ function House({ h, Z, scanP, th, t }) {
       <polygon points={poly([X, 0, Z + 3.1], [X, 0, Z + 4.1], [X, 2.1, Z + 4.1], [X, 2.1, Z + 3.1])} fill={stroke} opacity="0.55" />
         </g>
       )}
+      {th.mailboxes && Z > 4 && <Mailbox s={s} z={Z - 0.7} up={clamp((22 - 8 * 0.72 - Z + 0.6) / 1.2, 0, 1)} />}
       {lz > 6 && th.palms && h.i % 2 === 0 && <Palm s={s} z={lz} t={t + h.i} th={th} />}
-      {lz > 6 && !(th.palms && h.i % 2 === 0) && (
+      {lz > 6 && !th.mailboxes && !(th.palms && h.i % 2 === 0) && (
         <g>
           <line x1={bx} y1={by} x2={lx} y2={ly} stroke="#3a3550" strokeWidth={(0.12 * F) / lz} />
           <circle cx={lx} cy={ly} r={(0.28 * F) / lz} fill={th.lamp} opacity={flicker} filter={`url(#glow-${th.key})`} />
           <ellipse cx={bx} cy={by} rx={(1.4 * F) / lz} ry={(0.35 * F) / lz} fill={th.lamp} opacity={0.18 * flicker} />
         </g>
       )}
-      {scanning && (
+      {scanning && th.eyeScan && scanP > 0.08 && scanP < 0.8 && (() => {
+        const k = clamp((scanP - 0.08) / 0.62, 0, 1);
+        const y = y0 + (y1 - y0) * k;
+        const fade = clamp((0.8 - scanP) / 0.1, 0, 1);
+        return (
+          <g opacity={fade}>
+            <clipPath id={`face-${h.i}`}><polygon points={poly(...front)} /></clipPath>
+            <g clipPath={`url(#face-${h.i})`}>
+              <rect x={x0} y={y0} width={x1 - x0} height={Math.max(0, y - y0)} fill="url(#eye-sweep)" />
+              <line x1={x0} x2={x1} y1={y} y2={y} stroke={th.beam} strokeWidth="2.5" />
+            </g>
+          </g>
+        );
+      })()}
+      {scanning && !th.eyeScan && (
         <g>
           <polygon points={poly(...front)} fill={th.flash} opacity={bump(scanP, 0.6, 0.14) * 0.6} />
           {th.laser && scanP > 0.15 && scanP < 0.66 && (
@@ -338,7 +373,7 @@ function House({ h, Z, scanP, th, t }) {
         </g>
       )}
       <g transform={`translate(${tx.toFixed(1)} ${ty.toFixed(1)})`}>
-        {th.sparkle && scanP > 0.55 && scanP < 0.9 && <Sparkles p={(scanP - 0.55) / 0.35} color={th.sparkleColor ?? th.tag.stroke} />}
+        {th.sparkle && scanP > (th.eyeScan ? 0.72 : 0.55) && scanP < 0.95 && <Sparkles p={(scanP - (th.eyeScan ? 0.72 : 0.55)) / 0.23} color={th.sparkleColor ?? th.tag.stroke} />}
         <HoloTag
           price={sold.price} scale={tagScale} th={th}
           extra={th.hud ? [`MATCH ${97 - (h.i % 4) * 3}%`, `$/SQFT ${Math.round(sold.price / sold.sqft)}`] : null}
@@ -391,6 +426,7 @@ function FutureChase({ theme, runner }) {
           </filter>
           <radialGradient id="phone-glow"><stop offset="0" stopColor={th.beam} stopOpacity="0.9" /><stop offset="1" stopColor={th.beam} stopOpacity="0" /></radialGradient>
           <linearGradient id={g('beam')} x1="0" y1="1" x2="1" y2="0"><stop offset="0" stopColor={th.beam} stopOpacity="0.85" /><stop offset="1" stopColor={th.beam} stopOpacity="0.05" /></linearGradient>
+          <linearGradient id="eye-sweep" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={th.beam} stopOpacity="0" /><stop offset="1" stopColor={th.beam} stopOpacity="0.38" /></linearGradient>
           <radialGradient id={g('sunglow')}><stop offset="0.45" stopColor={th.sunGlow ?? '#fff'} stopOpacity="0.45" /><stop offset="1" stopColor={th.sunGlow ?? '#fff'} stopOpacity="0" /></radialGradient>
           <radialGradient id={g('halo')}><stop offset="0.5" stopColor="#fff" stopOpacity="0.6" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></radialGradient>
         </defs>
@@ -439,7 +475,7 @@ function FutureChase({ theme, runner }) {
           })}
         </g>
         <polygon points={poly([-3.6, 0, 1.2], [3.6, 0, 1.2], [3.6, 0, 200], [-3.6, 0, 200])} fill={th.road} />
-        <g stroke={th.edge} strokeWidth="3" filter={`url(#glow-${theme})`}>
+        <g stroke={th.edge ?? 'none'} strokeWidth="3" filter={`url(#glow-${theme})`}>
           {[-3.6, 3.6].map((x) => {
             const [ax, ay] = proj(x, 0, 1.2), [bx, by] = proj(x, 0, 200);
             return <line key={x} x1={ax} y1={ay} x2={bx} y2={by} />;
@@ -462,7 +498,7 @@ function FutureChase({ theme, runner }) {
         {houses.map(({ h, Z }) => (
           <House key={h.i} h={h} Z={Z} th={th} t={t} scanP={scanning && scanning.h === h ? scanP : 0} />
         ))}
-        {scanning && scanP > 0.12 && scanP < 0.75 && (
+        {scanning && !th.eyeScan && scanP > 0.12 && scanP < 0.75 && (
           <polygon
             points={`${phoneAt[0]},${phoneAt[1]} ${beamTo[0]},${beamTo[1] - 40} ${beamTo[0]},${beamTo[1] + 50}`}
             fill={`url(#${g('beam')})`} opacity={bump(scanP, 0.45, 0.32)}
@@ -478,7 +514,7 @@ function FutureChase({ theme, runner }) {
         <ellipse cx={fx} cy={fy} rx={30 * sc} ry={9 * sc} fill={th.you.rim} opacity="0.3" />
         <g transform={`translate(${fx.toFixed(1)} ${fy.toFixed(1)}) scale(${sc.toFixed(3)} ${(sc * 0.94).toFixed(3)})`} filter={`url(#${g('rim')})`}>
           {runner
-            ? <Runner t={t} variant={runner} scan={scanning && scanP > 0.1 && scanP < 0.8 ? scanning.h.side : 0} c={th.you} />
+            ? <Runner t={t} variant={runner} scan={th.eyeScan ? 0 : scanning && scanP > 0.1 && scanP < 0.8 ? scanning.h.side : 0} look={scanning && scanP < 0.8 ? scanning.h.side : 0} c={th.you} />
             : <RealtorBack t={t} scan={scanning && scanP > 0.1 && scanP < 0.8 ? scanning.h.side : 0} {...th.you} />}
         </g>
       </svg>
