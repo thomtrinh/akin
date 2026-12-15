@@ -28,6 +28,8 @@ const pt = (q) => { const [x, y] = proj(...q); return `${x.toFixed(1)},${y.toFix
 const poly = (...pts) => pts.map(pt).join(' ');
 /** One path made of many straight segments: far cheaper to draw than one element per line. */
 const segs = (list) => list.map(([a, b]) => `M${pt(a)}L${pt(b)}`).join('');
+/** Many closed shapes as one path. */
+const shapes = (list) => list.map((pts) => `M${pts.map(pt).join('L')}Z`).join('');
 
 const SPEED = 8.5; // metres per second: an easy glide
 const GAP = 7; // metres between one house and the next (they alternate sides, so 14 m along each side)
@@ -45,7 +47,7 @@ const GD = 6.5; // garage depth
 
 const C = {
   sky: ['#f3eee9', '#f6f2ed', '#fbf8f4'], // the landing page's own background, so the sky has no edge
-  sun: ['#ffe680', '#ffb627', '#ff8c1a'], sunGlow: '#ffc247',
+  sun: ['#ffc15e', '#ff8f2e', '#f46a1f'], sunGlow: '#ff9a3c', // a warm sunset orange
   hills: '#ebe4dc', hillsLine: '#ddd3c8', city: '#e8e1d9',
   lawn: '#285e2e', lawn2: '#235628', haze: '#f5f1ed',
   road: '#2b2628', dash: '#f6f3f0', curb: '#ece7e0', walk: '#e7e1d8', joint: '#cfc7bb', drive: '#ddd6cc',
@@ -225,6 +227,40 @@ function Mailbox({ s, z, up }) {
   );
 }
 
+/* ---------- White picket fence ---------- */
+const FENCE_X = 6.55; // just behind the sidewalk
+const PICKET = { w: 0.09, step: 0.16, h: 1.0, tip: 0.09 };
+/**
+ * A picket fence along a line: `at(a, y)` gives the world point `a` metres along it at height `y`.
+ * Rails first (behind), then the pickets with pointed tops, each drawn as one path.
+ */
+function Fence({ at, runs, z }) {
+  const rails = [], pickets = [];
+  for (const [a0, a1] of runs) {
+    for (const y of [0.28, 0.72]) rails.push([at(a0, y), at(a1, y), at(a1, y + 0.07), at(a0, y + 0.07)]);
+    for (let a = a0; a + PICKET.w <= a1 + 1e-6; a += PICKET.step) {
+      const b = a + PICKET.w;
+      pickets.push([at(a, 0), at(b, 0), at(b, PICKET.h), at((a + b) / 2, PICKET.h + PICKET.tip), at(a, PICKET.h)]);
+    }
+  }
+  const ew = Math.max(0.4, (0.02 * F) / z);
+  return (
+    <g strokeLinejoin="round">
+      <path d={shapes(rails)} fill="#e4ddd3" stroke="#bfb7ac" strokeWidth={ew} />
+      <path d={shapes(pickets)} fill="#fbf9f5" stroke="#c4bcb1" strokeWidth={ew} />
+    </g>
+  );
+}
+/** Each lot's fence: along the sidewalk (open for the driveway and the front path) and down the lot line. */
+function LotFence({ s, Z }) {
+  return (
+    <g>
+      <Fence at={(v, y) => [s * v, y, Z - 3]} runs={[[FENCE_X, 18.5]]} z={Math.max(1, Z - 3)} />
+      <Fence at={(u, y) => [s * FENCE_X, y, Z + u]} runs={[[-3, 0.1], [3.1, 3.6], [5.0, 11]]} z={Z + 4} />
+    </g>
+  );
+}
+
 function House({ h, Z, scanP }) {
   const st = h.st;
   const f = faces(h, Z);
@@ -322,6 +358,7 @@ function House({ h, Z, scanP }) {
       {near && <Grain at={wallG} u0={0.4} u1={2.8} y0={0} y1={2.3} line="#000" dir="h" z={Z + 1.6} />}
       <polyline points={poly([X, 3, Z + GL], [X, 3, Z], [X + s * GD, 3, Z])} fill="none" stroke={C.ink} strokeWidth={cap} />
 
+      <LotFence s={s} Z={Z} />
       {Z > 4 && <Mailbox s={s} z={Z - 0.7} up={clamp((SCAN_FAR - SCAN_LEN * 0.72 - Z + 0.6) / 1.2, 0, 1)} />}
       {scanP > SCAN_START && scanP < 0.8 && <Sweep h={h} Z={Z} f={f} scanP={scanP} />}
     </g>
