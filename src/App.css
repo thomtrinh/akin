@@ -45,37 +45,61 @@ a:hover { color: var(--brand); }
 .muted { color: var(--muted); }
 
 /* ---------- Landing ---------- */
-/* Landing: a still, muted neighborhood map with recent prices, behind a floating search card. */
-.landing { position: relative; min-height: 100%; display: grid; place-items: center; padding: 48px 20px 14vh; overflow: hidden; border-top: 5px solid var(--brand); }
-.landing__bg { position: absolute; inset: 0; z-index: 0; }
-.landing__map { position: absolute; inset: -40px; background: #ece8e4; }
-.landing__map .leaflet-tile-pane { filter: grayscale(0.85) contrast(0.95) brightness(1.04); }
-.landing__bg::after {
-  content: ''; position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(ellipse 60% 55% at 50% 45%, rgba(246, 243, 240, 0.92), rgba(246, 243, 240, 0.55) 60%, rgba(246, 243, 240, 0.2));
-}
-.ptag {
-  display: inline-block; transform: translate(-50%, -100%); padding: 3px 8px; border-radius: 999px;
-  font: 700 12px/1.3 var(--font); color: #fff; white-space: nowrap; box-shadow: 0 3px 10px rgba(29, 26, 28, 0.25);
-}
-.ptag::after { content: ''; position: absolute; left: 50%; bottom: -4px; transform: translateX(-50%); border: 4px solid transparent; border-bottom: 0; border-top-color: inherit; }
-.ptag--sold { background: var(--sold); border-color: var(--sold); }
-.ptag--active { background: var(--active); border-color: var(--active); }
-.ptag--pending { background: var(--pending); border-color: var(--pending); }
-.landing__card {
-  position: relative; z-index: 1; width: min(620px, 100%); padding: 34px 36px 28px;
-  background: rgba(255, 255, 255, 0.86); backdrop-filter: blur(14px) saturate(1.2);
-  border: 1px solid rgba(255, 255, 255, 0.9); border-radius: 22px; box-shadow: 0 30px 80px rgba(29, 26, 28, 0.18);
-}
 .wordmark { display: block; margin: 0 0 20px; }
 .wordmark img { display: block; height: 44px; width: auto; }
-.landing h1 { font-size: clamp(2rem, 5vw, 3rem); line-height: 1.04; letter-spacing: -0.035em; font-weight: 700; text-wrap: balance; }
+.wordmark--invert img { filter: brightness(0) invert(1); }
+.nowrap { white-space: nowrap; }
+/* Landing: the pitch and search on the left, an isometric block of houses with prices on the right. */
+.landing { min-height: 100%; display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); align-items: center; gap: 24px; padding: 40px clamp(20px, 5vw, 80px); border-top: 5px solid var(--brand);
+  background: radial-gradient(60rem 40rem at 75% 50%, #fff, transparent 70%), #f3eee9; }
+.landing__pitch { max-width: 540px; justify-self: end; width: 100%; }
+.landing h1 { font-size: clamp(2.3rem, 4.4vw, 3.8rem); line-height: 1.02; letter-spacing: -0.04em; text-wrap: balance; }
 .landing h1 em { font-style: normal; color: var(--brand); }
-.landing__lede { margin: 22px 0 26px; font-size: 1.125rem; color: var(--muted); max-width: 44ch; }
-.landing__credit { position: absolute; right: 12px; bottom: 8px; z-index: 1; font-size: 0.7rem; color: var(--muted); }
-@media (max-width: 560px) {
-  .landing__card { padding: 26px 20px 22px; border-radius: 18px; }
+.landing__lede { margin: 16px 0 28px; font-size: 1.15rem; color: var(--muted); }
+.landing__scene svg { width: 100%; height: auto; max-height: 80vh; overflow: visible; }
+.iso__lot { fill: #e6dfd8; }
+.iso__wall-l { fill: #ffffff; }
+.iso__wall-r { fill: #e9e2dc; }
+.iso__roof { fill: #4a4144; }
+.iso__roof-back { fill: #3a3235; }
+.iso__win { fill: #cfe0ea; }
+.iso__door { fill: #8a7d77; }
+.iso--subject .iso__lot { fill: #f6cfd3; }
+.iso--subject .iso__wall-l { fill: #e8404f; }
+.iso--subject .iso__wall-r { fill: #c42537; }
+.iso--subject .iso__roof { fill: #8e1424; }
+.iso--subject .iso__roof-back { fill: #72101c; }
+.iso--subject .iso__win { fill: #ffe2b8; }
+.iso--subject .iso__door { fill: #72101c; }
+.iso-tag { opacity: 0; animation: iso-pop 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) forwards, iso-bob 4s ease-in-out infinite; animation-delay: var(--delay), calc(var(--delay) + 0.5s); }
+.iso-tag rect, .iso-tag path { fill: var(--sold); }
+.iso-tag text { fill: #fff; font: 700 12px var(--font); }
+.iso-tag--subject rect, .iso-tag--subject path { fill: var(--brand); }
+@keyframes iso-pop { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
+@keyframes iso-bob { 50% { translate: 0 -4px; } }
+
+@media (max-width: 900px) {
+  .landing { grid-template-columns: 1fr; }
+  .landing__pitch { justify-self: stretch; }
 }
+
+/* Alternative landing page, kept for later: the whole page in brand red (preview at /#red). */
+.landing-red { position: relative; min-height: 100%; display: grid; place-items: center; padding: 48px 20px 14vh; overflow: hidden; background: radial-gradient(ellipse 80% 70% at 50% 0%, #e8394b, #c81f32 55%, #a3172a); color: #fff; }
+.landing-red__rings { position: absolute; left: 50%; top: 46%; translate: -50% -50%; }
+.landing-red__rings span { position: absolute; left: 50%; top: 50%; translate: -50% -50%; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 50%; animation: red-pulse 7s ease-out infinite; }
+.landing-red__rings span:nth-child(1) { width: 60vmin; height: 60vmin; }
+.landing-red__rings span:nth-child(2) { width: 95vmin; height: 95vmin; animation-delay: -2.3s; }
+.landing-red__rings span:nth-child(3) { width: 130vmin; height: 130vmin; animation-delay: -4.6s; }
+@keyframes red-pulse { 0% { opacity: 0; scale: 0.85; } 30% { opacity: 1; } 100% { opacity: 0; scale: 1.12; } }
+.landing-red__inner { position: relative; z-index: 1; width: min(720px, 100%); }
+.landing-red h1 { font-size: clamp(2.6rem, 7.5vw, 5.4rem); line-height: 0.95; letter-spacing: -0.05em; font-weight: 800; text-wrap: balance; }
+.landing-red__lede { margin: 18px 0 30px; font-size: 1.25rem; color: rgba(255, 255, 255, 0.85); }
+.landing-red .search input { border-color: transparent; box-shadow: 0 24px 60px rgba(80, 0, 10, 0.35); }
+.landing-red .search input:focus { border-color: #fff; box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.35), 0 24px 60px rgba(80, 0, 10, 0.35); }
+.landing-red .landing__hint { color: rgba(255, 255, 255, 0.8); }
+.landing-red .linklike { color: #fff; text-decoration-color: rgba(255, 255, 255, 0.6); }
+
+
 .landing__hint { margin-top: 18px; color: var(--muted); font-size: 0.95rem; }
 .linklike {
   background: none;
@@ -414,4 +438,7 @@ a:hover { color: var(--brand); }
 }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; scroll-behavior: auto !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .landing-red__rings span, .iso-tag { animation: none; opacity: 1; }
 }
