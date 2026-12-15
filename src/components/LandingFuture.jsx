@@ -276,24 +276,59 @@ function MaterialBody({ h, X, s, W, D, Z }) {
   );
 }
 
-/** A mailbox at the kerb: wooden post, charcoal box, red flag that swings up once the house is scanned. */
+/**
+ * A traditional kerbside mailbox: a long tunnel-shaped box (flat sides, arched top) on a wooden post,
+ * running along the street, with a red flag on the far side that swings up once the house is scanned.
+ */
 function Mailbox({ s, z, up }) {
-  const x = s * 4.4;
-  const k = F / depth(1, z);
-  const [bx, by] = proj(x, 0, z), [tx, ty] = proj(x, 1.05, z);
-  const w = 0.34 * k, h = 0.32 * k;
+  const x = s * 4.35; // centre of the box, just off the road
+  const L = 0.6, Wd = 0.2, Hs = 0.14, top = 1.02; // length (along the street), width, wall height, base height
+  const r = Wd / 2;
+  const z0 = z - L / 2, z1 = z + L / 2;
+  const arch = (zz) => Array.from({ length: 7 }, (_, i) => {
+    const a = (Math.PI * i) / 6; // 0 = road side, π = far side
+    return [x - s * r * Math.cos(a), top + Hs + r * Math.sin(a), zz];
+  });
+  const near = arch(z0), far = arch(z1);
+  const k = F / depth(top, z);
+  const ew = Math.max(0.4, 0.012 * k);
+  // the end facing the camera: walls plus the arch
+  const endFace = [[x - s * r, top, z0], ...near, [x + s * r, top, z0]];
+  // the flag: a lever pivoting on the far side, lying along the box when down, upright when up
+  const piv = [x + s * (r + 0.015), top + Hs * 0.6, z];
+  const ang = (up * Math.PI) / 2;
+  const tip = [piv[0], piv[1] + Math.sin(ang) * 0.3, piv[2] - Math.cos(ang) * 0.3];
+  const mid = [piv[0], piv[1] + Math.sin(ang) * 0.2, piv[2] - Math.cos(ang) * 0.2];
+  const [px0, py0] = proj(...piv), [px1, py1] = proj(...tip), [pm0, pm1] = proj(...mid);
+  const [gx, gy] = proj(x, 0, z), [gx2, gy2] = proj(x, top, z);
   return (
-    <g>
-      <ellipse cx={bx} cy={by} rx={0.3 * k} ry={0.08 * k} fill="#000" opacity="0.12" />
-      <line x1={bx} y1={by} x2={tx} y2={ty} stroke="#6d523c" strokeWidth={0.1 * k} strokeLinecap="round" />
-      <path d={`M${tx - w / 2} ${ty} v${-h * 0.55} a${w / 2} ${h * 0.45} 0 0 1 ${w} 0 v${h * 0.55} z`} fill="#4b4745" stroke="#2f2b2c" strokeWidth={Math.max(0.5, 0.02 * k)} />
-      <g transform={`translate(${(tx + s * (w / 2 + 0.02 * k)).toFixed(1)} ${(ty - h * 0.25).toFixed(1)}) rotate(${(s * 90 * (1 - up)).toFixed(1)})`}>
-        <rect x={-0.025 * k} y={-0.36 * k} width={0.05 * k} height={0.36 * k} fill="#d42a3c" />
-        <rect x={s > 0 ? 0 : -0.14 * k} y={-0.36 * k} width={0.14 * k} height={0.1 * k} fill="#d42a3c" />
-      </g>
+    <g strokeLinejoin="round">
+      <ellipse cx={gx} cy={gy} rx={0.35 * k} ry={0.1 * k} fill="#000" opacity="0.1" />
+      <line x1={gx} y1={gy} x2={gx2} y2={gy2} stroke="#6d523c" strokeWidth={0.09 * k} strokeLinecap="round" />
+      <polygon points={poly([x - s * 0.06, top - 0.04, z0 + 0.05], [x + s * 0.06, top - 0.04, z0 + 0.05], [x + s * 0.06, top - 0.04, z1 - 0.05], [x - s * 0.06, top - 0.04, z1 - 0.05])} fill="#5a4636" />
+      {/* road-side wall */}
+      <polygon points={poly([x - s * r, top, z0], [x - s * r, top, z1], [x - s * r, top + Hs, z1], [x - s * r, top + Hs, z0])} fill="#3f3b3a" stroke="#2a2627" strokeWidth={ew} />
+      {/* arched top: the strip between the near and far arches */}
+      <polygon points={poly(...near, ...[...far].reverse())} fill="#5b5654" stroke="#2a2627" strokeWidth={ew} />
+      <polyline points={poly([x, top + Hs + r, z0], [x, top + Hs + r, z1])} fill="none" stroke="#fff" strokeOpacity="0.25" strokeWidth={ew * 1.5} />
+      {/* the door end */}
+      <polygon points={poly(...endFace)} fill="#4a4544" stroke="#2a2627" strokeWidth={ew} />
+      <line x1={px0} y1={py0} x2={pm0} y2={pm1} stroke="#d42a3c" strokeWidth={Math.max(1, 0.025 * k)} strokeLinecap="round" />
+      <line x1={pm0} y1={pm1} x2={px1} y2={py1} stroke="#d42a3c" strokeWidth={Math.max(2, 0.07 * k)} strokeLinecap="round" />
     </g>
   );
 }
+
+/** Where the front of house `h` sits on screen: its outline and bounding box. */
+function facade(h, Z, th) {
+  const s = h.side, X = s * 7.6, W = 7.5;
+  const { H, R } = th.materials ? houseShape(h.i) : { H: 3 + (h.i % 3) * 0.35, R: 2 + (h.i % 2) * 0.5 };
+  const pts = [[X, 0, Z], [X + s * W, 0, Z], [X + s * W, H, Z], [X + (s * W) / 2, H + R, Z], [X, H, Z]].map((q) => proj(...q));
+  const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
+  return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+}
+/** How far down the facade the eye scan has reached (0 at the roof, 1 at the ground). */
+const sweepAt = (scanP) => clamp((scanP - 0.08) / 0.62, 0, 1);
 
 function House({ h, Z, scanP, th, t }) {
   const c = th.house;
@@ -344,7 +379,7 @@ function House({ h, Z, scanP, th, t }) {
         </g>
       )}
       {scanning && th.eyeScan && scanP > 0.08 && scanP < 0.8 && (() => {
-        const k = clamp((scanP - 0.08) / 0.62, 0, 1);
+        const k = sweepAt(scanP);
         const y = y0 + (y1 - y0) * k;
         const fade = clamp((0.8 - scanP) / 0.1, 0, 1);
         return (
@@ -511,12 +546,30 @@ function FutureChase({ theme, runner }) {
             <circle cx="12" cy="416" r="4" fill="#ff2d55" opacity={0.5 + 0.5 * Math.sin(t * 6)} />
           </g>
         )}
-        <ellipse cx={fx} cy={fy} rx={30 * sc} ry={9 * sc} fill={th.you.rim} opacity="0.3" />
-        <g transform={`translate(${fx.toFixed(1)} ${fy.toFixed(1)}) scale(${sc.toFixed(3)} ${(sc * 0.94).toFixed(3)})`} filter={`url(#${g('rim')})`}>
+        {scanning && th.eyeScan && runner !== 'none' && scanP > 0.08 && scanP < 0.8 && (() => {
+          const f = facade(scanning.h, scanning.Z, th);
+          const y = f.y0 + (f.y1 - f.y0) * sweepAt(scanP);
+          const eye = [fx + scanning.h.side * 3 * sc, fy - 112 * sc * 0.94];
+          const op = clamp((scanP - 0.08) / 0.06, 0, 1) * clamp((0.8 - scanP) / 0.1, 0, 1);
+          return (
+            <g opacity={op}>
+              <defs>
+                <linearGradient id="eye-beam" gradientUnits="userSpaceOnUse" x1={eye[0]} y1={eye[1]} x2={(f.x0 + f.x1) / 2} y2={y}>
+                  <stop offset="0" stopColor={th.beam} stopOpacity="0.6" />
+                  <stop offset="1" stopColor={th.beam} stopOpacity="0.12" />
+                </linearGradient>
+              </defs>
+              <polygon points={`${eye[0]},${eye[1]} ${f.x0},${y} ${f.x1},${y}`} fill="url(#eye-beam)" />
+              <circle cx={eye[0]} cy={eye[1]} r={5 * sc} fill={th.beam} opacity="0.5" />
+            </g>
+          );
+        })()}
+        {runner !== 'none' && <ellipse cx={fx} cy={fy} rx={30 * sc} ry={9 * sc} fill={th.you.rim} opacity="0.3" />}
+        {runner !== 'none' && <g transform={`translate(${fx.toFixed(1)} ${fy.toFixed(1)}) scale(${sc.toFixed(3)} ${(sc * 0.94).toFixed(3)})`} filter={`url(#${g('rim')})`}>
           {runner
             ? <Runner t={t} variant={runner} scan={th.eyeScan ? 0 : scanning && scanP > 0.1 && scanP < 0.8 ? scanning.h.side : 0} look={scanning && scanP < 0.8 ? scanning.h.side : 0} c={th.you} />
             : <RealtorBack t={t} scan={scanning && scanP > 0.1 && scanP < 0.8 ? scanning.h.side : 0} {...th.you} />}
-        </g>
+        </g>}
       </svg>
     </div>
   );

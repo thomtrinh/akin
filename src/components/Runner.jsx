@@ -14,6 +14,9 @@ const pt = ([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`;
 const BUILD = {
   a: { hipY: 60, legLen: 60, shY: 100, sw: 15, hw: 6.5, headY: 113, headR: 11.5, bob: 5, leg: 9.5, arm: 7.5 },
   b: { hipY: 62, legLen: 62, shY: 101, sw: 15, hw: 6.5, headY: 114, headR: 12, bob: 5, leg: 8, arm: 6.5 },
+  ed: { hipY: 60, legLen: 60, shY: 100, sw: 15, hw: 6.5, headY: 113, headR: 11.5, bob: 5, leg: 9.5, arm: 7.5 },
+  sil: { hipY: 60, legLen: 60, shY: 100, sw: 15, hw: 6.5, headY: 113, headR: 11.5, bob: 5, leg: 9.5, arm: 7.5 },
+  poly: { hipY: 60, legLen: 60, shY: 100, sw: 15, hw: 6.5, headY: 113, headR: 12, bob: 5, leg: 10, arm: 8 },
   c: { hipY: 38, legLen: 38, shY: 72, sw: 17, hw: 8, headY: 100, headR: 22, bob: 8, leg: 11, arm: 8.5 },
 };
 
@@ -55,9 +58,154 @@ function Phone({ at, glow }) {
   );
 }
 
+/* ---------- Shared helpers for the newer looks ---------- */
+const P2 = (pts) => pts.map((p) => p.map((n) => n.toFixed(1)).join(',')).join(' ');
+/** A limb segment as a quad that narrows from width `wa` at `a` to `wb` at `b`; `half` -1/1 gives one side only. */
+function taper(a, b, wa, wb, half = 0) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
+  const A = (k, w) => [a[0] + nx * w * k, a[1] + ny * w * k], Bq = (k, w) => [b[0] + nx * w * k, b[1] + ny * w * k];
+  if (half === 0) return [A(0.5, wa), Bq(0.5, wb), Bq(-0.5, wb), A(-0.5, wa)];
+  return half > 0 ? [A(0.5, wa), Bq(0.5, wb), b, a] : [a, b, Bq(-0.5, wb), A(-0.5, wa)];
+}
+
+/** Editorial: tailored and shaded, like a magazine illustration. */
+function Editorial({ P, B, c, look }) {
+  const { hipY, shY, sw, headY, headR } = B;
+  const skin = c.skin ?? '#e0a27c';
+  const head = [P.sway * 0.4 + look * 2.5, -headY];
+  const leg = (l) => (
+    <g key={l.s}>
+      <polygon points={P2(taper(l.hip, l.knee, 12, 9.5))} fill={c.pants} />
+      <polygon points={P2(taper(l.knee, l.foot, 9.5, 7))} fill={c.pants} />
+      <polygon points={P2(taper(l.hip, l.knee, 12, 9.5, -l.s))} fill="#000" opacity="0.18" />
+      <polygon points={P2(taper(l.knee, l.foot, 9.5, 7, -l.s))} fill="#000" opacity="0.18" />
+      <circle cx={l.knee[0]} cy={l.knee[1]} r="4.8" fill={c.pants} />
+      {l.lift > 0.25 ? (
+        <g><ellipse cx={l.foot[0]} cy={l.foot[1] - 1} rx="5.5" ry="6.5" fill="#f4f1ee" /><ellipse cx={l.foot[0]} cy={l.foot[1] + 1.5} rx="5" ry="3" fill="#c9c2ba" /></g>
+      ) : (
+        <g><path d={`M${l.foot[0] - 6} ${l.foot[1] - 1} q6 -7 12 0 v2 h-12 z`} fill="#f4f1ee" /><rect x={l.foot[0] - 6} y={l.foot[1]} width="12" height="2.2" rx="1" fill="#c9c2ba" /></g>
+      )}
+    </g>
+  );
+  const arm = (a) => (
+    <g key={a.s}>
+      <polygon points={P2(taper(a.sh, a.el, 9, 7.5))} fill={c.suit} />
+      <polygon points={P2(taper(a.el, a.ha, 7.5, 6.5))} fill={c.suit} />
+      <polygon points={P2(taper(a.sh, a.el, 9, 7.5, -a.s))} fill="#000" opacity="0.15" />
+      <circle cx={a.el[0]} cy={a.el[1]} r="3.8" fill={c.suit} />
+      <circle cx={lerp(a.el[0], a.ha[0], 0.88)} cy={lerp(a.el[1], a.ha[1], 0.88)} r="3.4" fill="#fff" />
+      <circle cx={a.ha[0]} cy={a.ha[1]} r="3.6" fill={skin} />
+    </g>
+  );
+  const behind = P.arms.filter((a) => a.a > 0.15), front = P.arms.filter((a) => a.a <= 0.15);
+  return (
+    <g>
+      <defs>
+        <linearGradient id="ed-suit" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor={c.suitD} /><stop offset="0.35" stopColor={c.suit} /><stop offset="0.7" stopColor={c.suit} /><stop offset="1" stopColor={c.suitD} />
+        </linearGradient>
+        <linearGradient id="ed-hair" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#5a3a26" /><stop offset="1" stopColor={c.hair} />
+        </linearGradient>
+      </defs>
+      {[...P.legs].sort((a, b) => a.lift - b.lift).map(leg)}
+      <path d={`M${-B.hw - 6 + P.sway} ${-hipY - 4} h${2 * B.hw + 12} l1 8 q-${B.hw + 7} 5 -${2 * B.hw + 14} 0 z`} fill={c.pants} />
+      {behind.map(arm)}
+      <g transform={`rotate(${P.tilt.toFixed(2)} 0 ${-hipY})`}>
+        <path d={`M${-sw - 3} ${-shY + 5} Q${-sw} ${-shY - 3} -4 ${-shY - 2} L4 ${-shY - 2} Q${sw} ${-shY - 3} ${sw + 3} ${-shY + 5} L12 ${-hipY - 10} Q15 ${-hipY} 14 ${-hipY + 8} Q0 ${-hipY + 11} -14 ${-hipY + 8} Q-15 ${-hipY} -12 ${-hipY - 10} Z`} fill="url(#ed-suit)" />
+        <path d={`M0 ${-shY + 2} V${-hipY + 9}`} stroke={c.suitD} strokeWidth="1.3" />
+        <path d={`M-12 ${-hipY - 9} Q0 ${-hipY - 5} 12 ${-hipY - 9}`} fill="none" stroke={c.suitD} strokeWidth="1.2" opacity="0.7" />
+        <path d={`M-6 ${-shY - 1} Q0 ${-shY + 3} 6 ${-shY - 1}`} fill="none" stroke="#fff" strokeWidth="2.2" />
+      </g>
+      <rect x={head[0] - 3.5} y={-shY - 9} width="7" height="9" fill={skin} />
+      <ellipse cx={head[0] - headR + 0.5} cy={head[1] + 2} rx="2.6" ry="3.2" fill={skin} />
+      <ellipse cx={head[0] + headR - 0.5} cy={head[1] + 2} rx="2.6" ry="3.2" fill={skin} />
+      <circle cx={head[0]} cy={head[1]} r={headR} fill="url(#ed-hair)" />
+      {[-6, -2, 2, 6].map((dx) => (
+        <path key={dx} d={`M${head[0] + dx * 0.4} ${head[1] - headR + 1} Q${head[0] + dx} ${head[1]} ${head[0] + dx * 0.5} ${head[1] + headR - 3}`} fill="none" stroke="#7a5238" strokeWidth="0.9" opacity="0.6" />
+      ))}
+      <g transform={`rotate(${P.tail.toFixed(1)} ${head[0]} ${head[1] - 3})`}>
+        <path d={`M${head[0] - 4.5} ${head[1] - 3} C${head[0] - 9} ${head[1] + 10} ${head[0] - 3} ${head[1] + 22} ${head[0] + 1} ${head[1] + 30} C${head[0] + 6} ${head[1] + 20} ${head[0] + 7} ${head[1] + 8} ${head[0] + 4.5} ${head[1] - 3} Z`} fill="url(#ed-hair)" />
+        <path d={`M${head[0]} ${head[1]} Q${head[0] - 2} ${head[1] + 14} ${head[0] + 1} ${head[1] + 26}`} fill="none" stroke="#7a5238" strokeWidth="0.9" opacity="0.7" />
+        <rect x={head[0] - 4.5} y={head[1] - 3.5} width="9" height="3.5" rx="1.5" fill={c.suit} />
+      </g>
+      {front.map(arm)}
+    </g>
+  );
+}
+
+/** Low-poly: every part a few flat facets, lit from the right. */
+function LowPoly({ P, B, c, look }) {
+  const { hipY, shY, sw, headY, headR } = B;
+  const head = [P.sway * 0.4 + look * 2.5, -headY];
+  const shade = { suit: ['#e8475a', '#c42537', '#9c1a2b'], pants: ['#3d4163', '#2c2f45', '#1e2032'], hair: ['#5a3a26', '#3a2418', '#25170f'], skin: ['#eab28f', '#d39470'] };
+  const seg = (a, b, wa, wb, tone) => (
+    <g>
+      <polygon points={P2(taper(a, b, wa, wb, 1))} fill={tone[0]} />
+      <polygon points={P2(taper(a, b, wa, wb, -1))} fill={tone[2]} />
+    </g>
+  );
+  const leg = (l) => (
+    <g key={l.s}>
+      {seg(l.hip, l.knee, 12, 9, shade.pants)}
+      {seg(l.knee, l.foot, 9, 7, shade.pants)}
+      <polygon points={P2([[l.foot[0] - 6, l.foot[1] - 1], [l.foot[0], l.foot[1] - 6], [l.foot[0] + 6, l.foot[1] - 1], [l.foot[0] + 4, l.foot[1] + 1.5], [l.foot[0] - 4, l.foot[1] + 1.5]])} fill={l.lift > 0.25 ? '#d9d2ca' : '#f4f1ee'} />
+    </g>
+  );
+  const arm = (a) => (
+    <g key={a.s}>
+      {seg(a.sh, a.el, 9, 7.5, shade.suit)}
+      {seg(a.el, a.ha, 7.5, 6, shade.suit)}
+      <polygon points={P2([[a.ha[0] - 3.5, a.ha[1] - 1], [a.ha[0], a.ha[1] - 4], [a.ha[0] + 3.5, a.ha[1] - 1], [a.ha[0], a.ha[1] + 3.5]])} fill={shade.skin[0]} />
+    </g>
+  );
+  const behind = P.arms.filter((a) => a.a > 0.15), front = P.arms.filter((a) => a.a <= 0.15);
+  const T = (pts, fill) => <polygon points={P2(pts)} fill={fill} />;
+  const L = -sw - 3, R = sw + 3, sy = -shY + 3, wy = -hipY - 8, hy = -hipY + 8;
+  const hx = head[0], hy0 = head[1], r = headR;
+  return (
+    <g>
+      {[...P.legs].sort((a, b) => a.lift - b.lift).map(leg)}
+      {T([[-B.hw - 6 + P.sway, -hipY - 4], [B.hw + 6 + P.sway, -hipY - 4], [B.hw + 7 + P.sway, -hipY + 5], [-B.hw - 7 + P.sway, -hipY + 5]], shade.pants[1])}
+      {behind.map(arm)}
+      <g transform={`rotate(${P.tilt.toFixed(2)} 0 ${-hipY})`}>
+        {T([[L, sy], [0, sy - 4], [0, wy]], shade.suit[2])}
+        {T([[0, sy - 4], [R, sy], [0, wy]], shade.suit[0])}
+        {T([[L, sy], [0, wy], [-11, wy]], shade.suit[1])}
+        {T([[R, sy], [11, wy], [0, wy]], shade.suit[1])}
+        {T([[-11, wy], [0, wy], [0, hy + 2], [-13, hy]], shade.suit[2])}
+        {T([[0, wy], [11, wy], [13, hy], [0, hy + 2]], shade.suit[1])}
+      </g>
+      {T([[hx - 3.5, -shY - 9], [hx + 3.5, -shY - 9], [hx + 3, -shY + 1], [hx - 3, -shY + 1]], shade.skin[1])}
+      {T([[hx - r, hy0 + 1], [hx - r - 2.5, hy0 + 3], [hx - r, hy0 + 5]], shade.skin[1])}
+      {T([[hx + r, hy0 + 1], [hx + r + 2.5, hy0 + 3], [hx + r, hy0 + 5]], shade.skin[0])}
+      {T([[hx, hy0 - r], [hx + r * 0.87, hy0 - r / 2], [hx, hy0]], shade.hair[0])}
+      {T([[hx + r * 0.87, hy0 - r / 2], [hx + r * 0.87, hy0 + r / 2], [hx, hy0]], shade.hair[1])}
+      {T([[hx + r * 0.87, hy0 + r / 2], [hx, hy0 + r], [hx, hy0]], shade.hair[2])}
+      {T([[hx, hy0 + r], [hx - r * 0.87, hy0 + r / 2], [hx, hy0]], shade.hair[2])}
+      {T([[hx - r * 0.87, hy0 + r / 2], [hx - r * 0.87, hy0 - r / 2], [hx, hy0]], shade.hair[1])}
+      {T([[hx - r * 0.87, hy0 - r / 2], [hx, hy0 - r], [hx, hy0]], shade.hair[0])}
+      <g transform={`rotate(${P.tail.toFixed(1)} ${hx} ${hy0 - 2})`}>
+        {T([[hx - 4.5, hy0 - 2], [hx, hy0 + 12], [hx + 4.5, hy0 - 2]], shade.hair[0])}
+        {T([[hx - 4.5, hy0 - 2], [hx - 2, hy0 + 26], [hx, hy0 + 12]], shade.hair[1])}
+        {T([[hx + 4.5, hy0 - 2], [hx, hy0 + 12], [hx - 2, hy0 + 26]], shade.hair[2])}
+        {T([[hx - 4.5, hy0 - 3.5], [hx + 4.5, hy0 - 3.5], [hx + 4.5, hy0], [hx - 4.5, hy0]], shade.suit[0])}
+      </g>
+      {front.map(arm)}
+    </g>
+  );
+}
+
 export default function Runner({ t, scan = 0, look = 0, variant = 'a', c }) {
   const B = BUILD[variant] ?? BUILD.a;
   const P = pose(t, scan, B);
+  if (variant === 'ed') return <g transform={`translate(0 ${P.bob.toFixed(2)})`}><Editorial P={P} B={B} c={c} look={look} /></g>;
+  if (variant === 'poly') return <g transform={`translate(0 ${P.bob.toFixed(2)})`}><LowPoly P={P} B={B} c={c} look={look} /></g>;
+  if (variant === 'sil') {
+    // Dark silhouette: the Pro figure in one charcoal, outlined by the scene's light rim.
+    const ink = '#2b2628';
+    return <Runner t={t} scan={scan} look={look} variant="a" c={{ ...c, suit: ink, suitD: ink, pants: ink, hair: ink, skin: ink, sole: ink, shoe: ink }} />;
+  }
   const { hipY, shY, sw, headY, headR } = B;
   const skin = c.skin ?? '#e0a27c';
   const behind = P.arms.filter((a) => !a.raised && a.a > 0.15);
@@ -67,7 +215,7 @@ export default function Runner({ t, scan = 0, look = 0, variant = 'a', c }) {
     const big = variant === 'c' ? 1.35 : 1;
     return l.lift > 0.25
       ? <ellipse key={`s${l.s}`} cx={l.foot[0]} cy={l.foot[1] - 1} rx={6 * big} ry={6 * big} fill={c.sole} />
-      : <ellipse key={`s${l.s}`} cx={l.foot[0]} cy={l.foot[1] - 2.5} rx={6.5 * big} ry={4 * big} fill={variant === 'b' ? c.suitD : '#f4f1ee'} stroke="#1d1a1c" strokeWidth="1.2" />;
+      : <ellipse key={`s${l.s}`} cx={l.foot[0]} cy={l.foot[1] - 2.5} rx={6.5 * big} ry={4 * big} fill={c.shoe ?? (variant === 'b' ? c.suitD : '#f4f1ee')} stroke="#1d1a1c" strokeWidth="1.2" />;
   };
   const legsDrawn = [...P.legs].sort((a, b) => a.lift - b.lift).map((l) => (
     <g key={l.s}>

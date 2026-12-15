@@ -137,6 +137,8 @@ function Radar() {
 const SCENES = {
   radar: Radar, side: SideScene, chase: ChaseScene, iso: IsoScene, neon: NeonChase, holo: HoloChase, cyber: CyberChase,
   'runner-b': () => <BrandChase runner="b" />, 'runner-c': () => <BrandChase runner="c" />,
+  'runner-ed': () => <BrandChase runner="ed" />, 'runner-sil': () => <BrandChase runner="sil" />,
+  'runner-poly': () => <BrandChase runner="poly" />, 'runner-none': () => <BrandChase runner="none" />,
 };
 
 function BlocksLanding({ onOpen, hash }) {
