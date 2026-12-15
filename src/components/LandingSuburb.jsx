@@ -3,18 +3,18 @@ import { Backdrop, frame } from './suburbArt.jsx';
 import { createPainter } from './svgCanvas.js';
 
 /*
- * The landing scene: seen from up behind her, a realtor runs down a suburban street. Each house she
- * passes gets a laser from her eyes, a top-down scan, and its sold price. The drawing is in
+ * The landing scene: the view glides down a suburban street; each house it passes gets a
+ * top-down scan and its sold price. The drawing is in
  * suburbArt.jsx.
  *
  * Built to be smooth on any screen:
  *  - everything that never moves (sky, sun, lawn, road) is an SVG drawn once;
- *  - the moving street and runner are painted onto a canvas by a worker thread, so the page's own
+ *  - the moving street is painted onto a canvas by a worker thread, so the page's own
  *    thread stays free and a slow phone still gets every frame it can draw;
  *  - the price tags have their own small canvas, so the faded sky corners never dim them.
  * Where a browser can't hand a canvas to a worker, the page paints it itself.
  */
-export default function SuburbChase({ runner = 'sil' }) {
+export default function SuburbChase() {
   const tagsRef = useRef(null);
   useEffect(() => {
     const tags = tagsRef.current;
@@ -23,7 +23,7 @@ export default function SuburbChase({ runner = 'sil' }) {
     const newCanvas = () => {
       const c = document.createElement('canvas');
       c.setAttribute('role', 'img');
-      c.setAttribute('aria-label', 'Seen from behind, a realtor runs down a suburban street and scans each house for its sold price');
+      c.setAttribute('aria-label', 'A suburban street seen from above; each house is scanned and its sold price appears');
       tags.before(c);
       return c;
     };
@@ -42,7 +42,7 @@ export default function SuburbChase({ runner = 'sil' }) {
       try {
         worker = new Worker(new URL('./suburbWorker.js', import.meta.url), { type: 'module' });
         const off = main.transferControlToOffscreen();
-        worker.postMessage({ canvas: off, runner }, [off]);
+        worker.postMessage({ canvas: off }, [off]);
         worker.onmessage = () => {
           answered = true; busy = false;
           if (pending !== null) { const t = pending; pending = null; send(t); }
@@ -74,14 +74,14 @@ export default function SuburbChase({ runner = 'sil' }) {
     const t0 = performance.now();
     const tick = (now) => {
       const t = Math.max(0, now - t0) / 1000;
-      const f = frame(t, runner);
+      const f = frame(t);
       if (worker) send(t); else paintMain(mainCtx, f.main, 800, 460);
       paintTags(tagsCtx, f.tags, 800, 460, font);
       id = requestAnimationFrame(tick);
     };
     id = requestAnimationFrame(tick);
     return () => { cancelAnimationFrame(id); ro.disconnect(); clearTimeout(watchdog); if (worker) worker.terminate(); main.remove(); };
-  }, [runner]);
+  }, []);
   return (
     <div className="scene scene--stack">
       <Backdrop />

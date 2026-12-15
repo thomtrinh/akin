@@ -146,8 +146,22 @@ const SCENES = {
 // Ways to blend the scene into the page, under review: /#blend-fade, /#blend-band, /#blend-sky.
 const BLENDS = { 'blend-fade': 'landing--fade', 'blend-band': 'landing--band', 'blend-sky': 'landing--sky' };
 
+// Phones get the headline and search alone: no picture, and no animation running out of sight.
+const PHONE = '(max-width: 700px)';
+function useIsPhone() {
+  const [phone, setPhone] = useState(() => typeof window !== 'undefined' && window.matchMedia(PHONE).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(PHONE);
+    const on = () => setPhone(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return phone;
+}
+
 function BlocksLanding({ onOpen, hash }) {
   const Scene = SCENES[hash] ?? SuburbChase;
+  const phone = useIsPhone();
   return (
     <main className={`landing ${BLENDS[hash] ?? ''}`}>
       <section className="landing__pitch">
@@ -157,9 +171,11 @@ function BlocksLanding({ onOpen, hash }) {
         <SearchBar onSelect={onOpen} autoFocus />
         <Hint onOpen={onOpen} />
       </section>
-      <section className="landing__scene" aria-hidden="true">
-        <Scene />
-      </section>
+      {!phone && (
+        <section className="landing__scene" aria-hidden="true">
+          <Scene />
+        </section>
+      )}
     </main>
   );
 }

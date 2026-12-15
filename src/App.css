@@ -288,7 +288,7 @@ a:hover { color: var(--brand); }
 /* Mid-size screens: the card's text column is narrow, so long labels wrap instead of spilling out. */
 @media (max-width: 1240px) {
   .metric dt { display: block; white-space: normal; }
-  .metric dt .help { vertical-align: -2px; margin-left: 4px; }
+  .metric dt .help { vertical-align: middle; margin-left: 4px; }
   .metric dd { white-space: normal; }
   .metric + .metric { padding-left: 10px; }
 }
@@ -318,6 +318,9 @@ a:hover { color: var(--brand); }
   .metric { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .metric + .metric { border-left: 0; padding-left: 0; padding-top: 6px; border-top: 1px solid var(--line); }
   .metric dd { margin: 0; }
+  /* the ? sits centred on the label's line, not a little below it */
+  .metric dt { display: flex; align-items: center; gap: 5px; }
+  .metric dt .help { margin-left: 0; vertical-align: baseline; }
 }
 
 .subject__map { padding: 8px; border-left: 1px solid var(--line); background: var(--brand-wash); display: flex; }

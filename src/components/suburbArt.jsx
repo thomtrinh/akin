@@ -1,11 +1,10 @@
 import { memo } from 'react';
 import { SOLD, clamp, pop } from './sceneMath.js';
 import { moneyShort } from '../lib/format.js';
-import { RunnerFigure, runnerPose } from './Runner3D.jsx';
 
 /*
- * The landing scene: seen from up behind her, a realtor runs down a suburban street. Each house she
- * passes gets a laser from her eyes, a top-down scan, and its sold price.
+ * The landing scene: seen from above, the view glides down a suburban street. Each house it passes
+ * gets a top-down scan and its sold price.
  * PIN(live-data): the prices are sample sales.
  *
  * Built to stay smooth: everything that never moves (sky, sun, lawn, road, sidewalks) is a separate
@@ -33,10 +32,9 @@ const segs = (list) => list.map(([a, b]) => `M${pt(a)}L${pt(b)}`).join('');
 const SPEED = 11; // metres per second
 const GAP = 7; // metres between one house and the next (they alternate sides, so 14 m along each side)
 const SPAN = 8 * GAP; // the street repeats after this many metres
-const RUNNER_Z = 6.8; // as close to the camera as fits in the picture, at true size
 const SCAN_FAR = 30, SCAN_LEN = 9; // a house is scanned while it is this far ahead (metres)
-const LASER = [0.02, 0.13]; // the part of a house's scan in which the laser travels from her eye to the roof
-const sweepAt = (scanP) => clamp((scanP - LASER[1]) / 0.57, 0, 1);
+const SCAN_START = 0.08; // how far into a house's scan window the sweep begins
+const sweepAt = (scanP) => clamp((scanP - SCAN_START) / 0.6, 0, 1);
 
 /* ---------- Street layout (metres from the centre line) ---------- */
 const ROAD = 3.6, CURB = 3.75, WALK0 = 4.9, WALK1 = 6.2, HOUSE_X = 8.6;
@@ -49,7 +47,7 @@ const C = {
   sky: ['#f3eee9', '#f6f2ed', '#fbf8f4'], // the landing page's own background, so the sky has no edge
   sun: ['#ffe680', '#ffb627', '#ff8c1a'], sunGlow: '#ffc247',
   hills: '#ebe4dc', hillsLine: '#ddd3c8', city: '#e8e1d9',
-  lawn: '#2f6b35', lawn2: '#29612f', haze: '#f5f1ed',
+  lawn: '#285e2e', lawn2: '#235628', haze: '#f5f1ed',
   road: '#2b2628', dash: '#f6f3f0', curb: '#ece7e0', walk: '#e7e1d8', joint: '#cfc7bb', drive: '#ddd6cc',
   ink: '#2b2628', glass: '#f6d6a6', beam: '#d42a3c', tag: '#2e6b55',
   shrub: ['#1d4a24', '#245a2b', '#18401f'], planter: '#d8d0c4', gravel: '#a59f97',
@@ -95,7 +93,7 @@ export const Backdrop = memo(function Backdrop() {
         <linearGradient id="sb-sun" x1="0" y1="0" x2="0" y2="1">{C.sun.map((c, i) => <stop key={i} offset={i / 2} stopColor={c} />)}</linearGradient>
         <radialGradient id="sb-glow"><stop offset="0.4" stopColor={C.sunGlow} stopOpacity="0.55" /><stop offset="1" stopColor={C.sunGlow} stopOpacity="0" /></radialGradient>
         <linearGradient id="sb-lawn" gradientUnits="userSpaceOnUse" x1="0" y1={HY} x2="0" y2="460">
-          <stop offset="0" stopColor={C.lawn} stopOpacity="0" /><stop offset="0.1" stopColor="#7d9e76" /><stop offset="0.35" stopColor={C.lawn} /><stop offset="1" stopColor="#285f2e" />
+          <stop offset="0" stopColor={C.lawn} stopOpacity="0" /><stop offset="0.1" stopColor="#6e8f68" /><stop offset="0.35" stopColor={C.lawn} /><stop offset="1" stopColor="#214f26" />
         </linearGradient>
         {/* a fine, faint grain so the lawn reads as cut grass rather than flat paint */}
         <filter id="sb-grain" x="0" y="0" width="100%" height="100%">
@@ -191,7 +189,7 @@ function faces(h, Z) {
     ],
   };
 }
-/** The house's box on screen, for the scan and the laser. */
+/** The house's box on screen, for the scan. */
 function bounds(h, Z) {
   const pts = faces(h, Z).polys.flat().map((q) => proj(...q));
   const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
@@ -242,8 +240,7 @@ function House({ h, Z, scanP }) {
   if (near) for (let u = GL + 2.7; u < D - 0.3; u += 0.62) shrubs.push(u);
   return (
     <g opacity={fog < 1 ? fog : undefined} strokeLinejoin="round">
-      {/* ground: shadow toward the camera (the sun is ahead), driveway, path */}
-      <polygon points={poly([X, 0, Z], [X + s * W, 0, Z], [X + s * W, 0, Z - 2.4], [X - s * 0.4, 0, Z - 2.4])} fill="#3a3536" opacity="0.1" />
+      {/* ground: driveway, path */}
       <polygon points={poly([s * CURB, 0, Z + 0.3], [X, 0, Z + 0.3], [X, 0, Z + 2.9], [s * CURB, 0, Z + 2.9])} fill={C.drive} />
       {near && <path d={segs([[[s * WALK0, 0, Z + 0.3], [s * WALK0, 0, Z + 2.9]], [[s * WALK1, 0, Z + 0.3], [s * WALK1, 0, Z + 2.9]], [[s * CURB, 0, Z + 1.6], [X, 0, Z + 1.6]]])} stroke={C.joint} strokeWidth={ew} />}
       {near && [6.3, 7.1, 7.9].map((x) => (
@@ -326,7 +323,7 @@ function House({ h, Z, scanP }) {
       <polyline points={poly([X, 3, Z + GL], [X, 3, Z], [X + s * GD, 3, Z])} fill="none" stroke={C.ink} strokeWidth={cap} />
 
       {Z > 4 && <Mailbox s={s} z={Z - 0.7} up={clamp((SCAN_FAR - SCAN_LEN * 0.72 - Z + 0.6) / 1.2, 0, 1)} />}
-      {scanP > LASER[1] && scanP < 0.8 && <Sweep h={h} Z={Z} f={f} scanP={scanP} />}
+      {scanP > SCAN_START && scanP < 0.8 && <Sweep h={h} Z={Z} f={f} scanP={scanP} />}
     </g>
   );
 }
@@ -371,46 +368,12 @@ function Sparkles({ p }) {
   );
 }
 
-function Laser({ eye, hit, scanP, sc }) {
-  const span = LASER[1] - LASER[0];
-  const head = clamp((scanP - LASER[0]) / span, 0, 1);
-  const tail = clamp((scanP - LASER[0] - span * 0.45) / span, 0, 1);
-  const at = (k) => [eye[0] + (hit[0] - eye[0]) * k, eye[1] + (hit[1] - eye[1]) * k];
-  const [h0, h1] = [at(tail), at(head)];
-  const impact = clamp((scanP - LASER[1]) / 0.1, 0, 1);
-  return (
-    <g strokeLinecap="round">
-      {tail < 1 && (
-        <g>
-          <line x1={h0[0]} y1={h0[1]} x2={h1[0]} y2={h1[1]} stroke={C.beam} strokeWidth="6" opacity="0.25" />
-          <line x1={h0[0]} y1={h0[1]} x2={h1[0]} y2={h1[1]} stroke={C.beam} strokeWidth="2.4" />
-          <line x1={h0[0]} y1={h0[1]} x2={h1[0]} y2={h1[1]} stroke="#fff" strokeWidth="0.9" />
-          {head < 1 && <circle cx={h1[0]} cy={h1[1]} r="2.6" fill="#fff" />}
-        </g>
-      )}
-      {head > 0 && head < 1 && <circle cx={eye[0]} cy={eye[1]} r={4 * sc} fill={C.beam} opacity="0.7" />}
-      {impact > 0 && impact < 1 && (
-        <g opacity={1 - impact}>
-          <circle cx={hit[0]} cy={hit[1]} r={3 + 14 * impact} fill="none" stroke={C.beam} strokeWidth="2" />
-          <circle cx={hit[0]} cy={hit[1]} r={4 * (1 - impact) + 1} fill="#fff" />
-          <line x1={hit[0] - 22 * impact} x2={hit[0] + 22 * impact} y1={hit[1]} y2={hit[1]} stroke={C.beam} strokeWidth="2" />
-        </g>
-      )}
-    </g>
-  );
-}
-
-/** Everything that moves at time `t`, as two pictures: the street and runner, and the price tags. */
-export function frame(t, runner) {
+/** Everything that moves at time `t`, as two pictures: the street, and the price tags. */
+export function frame(t) {
   const cz = (t * SPEED) % SPAN;
   const houses = HOUSES.map((h) => ({ h, Z: ((((h.zw - cz - 2) % SPAN) + SPAN) % SPAN) + 2 })).sort((a, b) => b.Z - a.Z);
   const scanning = houses.find(({ Z }) => Z > SCAN_FAR - SCAN_LEN && Z < SCAN_FAR);
   const scanP = scanning ? (SCAN_FAR - scanning.Z) / SCAN_LEN : 0;
-  // The runner is posed in metres and seen through the same camera as the street, so she is to scale.
-  const pose = runnerPose(t);
-  const bodyP = (q) => proj(q[0], q[1], RUNNER_Z + q[2]);
-  const bodyK = (q) => F / depth(q[1], RUNNER_Z + q[2]);
-  const sc = bodyK(pose.head) / 100; // size of the eye glow
 
   const dashes = [], joints = [];
   for (let m = 0; m < 12; m++) {
@@ -422,11 +385,6 @@ export function frame(t, runner) {
     if (z >= 1.3) for (const s of [-1, 1]) joints.push([[s * WALK0, 0, z], [s * WALK1, 0, z]]);
   }
 
-  let laser = null;
-  if (scanning && runner !== 'none' && scanP > LASER[0] && scanP < LASER[1] + 0.1) {
-    const b = bounds(scanning.h, scanning.Z);
-    laser = <Laser eye={bodyP(pose.head)} hit={[(b.x0 + b.x1) / 2, b.y0]} scanP={scanP} sc={sc} />;
-  }
   const main = (
     <g>
       <defs>
@@ -436,8 +394,6 @@ export function frame(t, runner) {
       <path d={segs(joints)} stroke={C.joint} strokeWidth="1" />
       {dashes.map((d, i) => <polygon key={i} points={d} fill={C.dash} opacity="0.9" />)}
       {houses.map(({ h, Z }) => <House key={h.i} h={h} Z={Z} scanP={scanning && scanning.h === h ? scanP : 0} />)}
-      {laser}
-      {runner !== 'none' && <RunnerFigure pose={pose} P={bodyP} k={bodyK} />}
     </g>
   );
   // The price stays up from the scan until the house is nearly alongside, at a size that reads,
