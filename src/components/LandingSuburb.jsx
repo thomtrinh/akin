@@ -97,6 +97,11 @@ const Backdrop = memo(function Backdrop() {
         <linearGradient id="sb-lawn" gradientUnits="userSpaceOnUse" x1="0" y1={HY} x2="0" y2="460">
           <stop offset="0" stopColor={C.haze} /><stop offset="0.1" stopColor="#7d9e76" /><stop offset="0.35" stopColor={C.lawn} /><stop offset="1" stopColor="#285f2e" />
         </linearGradient>
+        {/* a fine, faint grain so the lawn reads as cut grass rather than flat paint */}
+        <filter id="sb-grain" x="0" y="0" width="100%" height="100%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.8 1.7" numOctaves="2" seed="7" />
+          <feColorMatrix values="0 0 0 0 0.06  0 0 0 0 0.2  0 0 0 0 0.08  2.6 0 0 0 -1.05" />
+        </filter>
         <mask id="sb-stripes">
           <rect width="800" height="460" fill="#fff" />
           {[0, 1, 2, 3, 4, 5, 6].map((i) => <rect key={i} y={140 + i * 11} width="800" height={0.6 + ((i * 11) / 77) * 7} fill="#000" />)}
@@ -114,6 +119,8 @@ const Backdrop = memo(function Backdrop() {
       {[-1, 1].map((s) => Array.from({ length: 10 }, (_, k) => k % 2 === 0 && (
         <polygon key={`${s}${k}`} points={strip(s * (WALK1 + k * 1.6), s * (WALK1 + (k + 1) * 1.6))} fill={C.lawn2} opacity="0.5" />
       )))}
+      <rect y={HY + 6} width="800" height={460 - HY - 6} fill="#000" filter="url(#sb-grain)" opacity="0.9" />
+      <path d={[-1, 1].flatMap((s) => Array.from({ length: 40 }, (_, k) => `M${pt([s * (WALK1 + 0.4 + k * 0.8), 0, 1.2])}L${pt([s * (WALK1 + 0.4 + k * 0.8), 0, 300])}`)).join('') + Array.from({ length: 3 }, (_, k) => [-1, 1].map((s) => `M${pt([s * (CURB + 0.4 + k * 0.4), 0, 1.2])}L${pt([s * (CURB + 0.4 + k * 0.4), 0, 300])}`).join('')).join('')} stroke="#ffffff" strokeOpacity="0.05" strokeWidth="1" />
       {[-1, 1].map((s) => (
         <g key={s}>
           <polygon points={strip(s * WALK0, s * WALK1)} fill={C.walk} />
@@ -324,7 +331,7 @@ function Sweep({ h, Z, f, scanP }) {
 
 function Tag({ price, scale }) {
   if (scale <= 0.01) return null;
-  const text = `Sold ${moneyShort(price)}`;
+  const text = moneyShort(price);
   const w = text.length * 7.8 + 24;
   return (
     <g transform={`scale(${scale.toFixed(3)})`}>
