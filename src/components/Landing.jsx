@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import SearchBar from './SearchBar.jsx';
 import { ChaseScene, IsoScene, SideScene } from './LandingScenes.jsx';
+import SuburbChase from './LandingSuburb.jsx';
 import { BrandChase, CyberChase, HoloChase, NeonChase } from './LandingFuture.jsx';
 import { isLive } from '../data/provider.js';
 import { sampleProperties } from '../data/sampleProperties.js';
@@ -137,12 +138,13 @@ function Radar() {
 const SCENES = {
   radar: Radar, side: SideScene, chase: ChaseScene, iso: IsoScene, neon: NeonChase, holo: HoloChase, cyber: CyberChase,
   'runner-b': () => <BrandChase runner="b" />, 'runner-c': () => <BrandChase runner="c" />,
+  'wood': BrandChase,
   'runner-ed': () => <BrandChase runner="ed" />, 'runner-sil': () => <BrandChase runner="sil" />,
   'runner-poly': () => <BrandChase runner="poly" />, 'runner-none': () => <BrandChase runner="none" />,
 };
 
 function BlocksLanding({ onOpen, hash }) {
-  const Scene = SCENES[hash] ?? BrandChase;
+  const Scene = SCENES[hash] ?? SuburbChase;
   return (
     <main className="landing">
       <section className="landing__pitch">

@@ -9,3 +9,6 @@
 .scene-bubble rect, .scene-bubble path { fill: #fff; filter: drop-shadow(0 6px 14px rgba(29, 26, 28, 0.18)); }
 .scene-bubble text { fill: var(--ink); font: 600 13px var(--font); }
 
+/* Suburb scene: a still background picture with the moving picture laid exactly on top. */
+.scene--stack { position: relative; }
+.scene--stack > svg + svg { position: absolute; inset: 0; }
