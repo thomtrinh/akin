@@ -328,7 +328,8 @@ function facade(h, Z, th) {
   return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
 }
 /** How far down the facade the eye scan has reached (0 at the roof, 1 at the ground). */
-const sweepAt = (scanP) => clamp((scanP - 0.08) / 0.62, 0, 1);
+const LASER = [0.02, 0.13]; // scanP window in which the laser travels from the eye to the roof
+const sweepAt = (scanP) => clamp((scanP - LASER[1]) / 0.57, 0, 1);
 
 function House({ h, Z, scanP, th, t }) {
   const c = th.house;
@@ -378,7 +379,7 @@ function House({ h, Z, scanP, th, t }) {
           <ellipse cx={bx} cy={by} rx={(1.4 * F) / lz} ry={(0.35 * F) / lz} fill={th.lamp} opacity={0.18 * flicker} />
         </g>
       )}
-      {scanning && th.eyeScan && scanP > 0.08 && scanP < 0.8 && (() => {
+      {scanning && th.eyeScan && scanP > LASER[1] && scanP < 0.8 && (() => {
         const k = sweepAt(scanP);
         const y = y0 + (y1 - y0) * k;
         const fade = clamp((0.8 - scanP) / 0.1, 0, 1);
@@ -546,21 +547,35 @@ function FutureChase({ theme, runner }) {
             <circle cx="12" cy="416" r="4" fill="#ff2d55" opacity={0.5 + 0.5 * Math.sin(t * 6)} />
           </g>
         )}
-        {scanning && th.eyeScan && runner !== 'none' && scanP > 0.08 && scanP < 0.8 && (() => {
+        {scanning && th.eyeScan && runner !== 'none' && scanP > LASER[0] && scanP < LASER[1] + 0.1 && (() => {
+          // A short laser bolt from her eye to the roof; the top-down scan starts where it lands.
           const f = facade(scanning.h, scanning.Z, th);
-          const y = f.y0 + (f.y1 - f.y0) * sweepAt(scanP);
           const eye = [fx + scanning.h.side * 3 * sc, fy - 112 * sc * 0.94];
-          const op = clamp((scanP - 0.08) / 0.06, 0, 1) * clamp((0.8 - scanP) / 0.1, 0, 1);
+          const hit = [(f.x0 + f.x1) / 2, f.y0];
+          const span = LASER[1] - LASER[0];
+          const head = clamp((scanP - LASER[0]) / span, 0, 1);
+          const tail = clamp((scanP - LASER[0] - span * 0.45) / span, 0, 1);
+          const at = (k) => [eye[0] + (hit[0] - eye[0]) * k, eye[1] + (hit[1] - eye[1]) * k];
+          const [h0, h1] = [at(tail), at(head)];
+          const impact = clamp((scanP - LASER[1]) / 0.1, 0, 1);
           return (
-            <g opacity={op}>
-              <defs>
-                <linearGradient id="eye-beam" gradientUnits="userSpaceOnUse" x1={eye[0]} y1={eye[1]} x2={(f.x0 + f.x1) / 2} y2={y}>
-                  <stop offset="0" stopColor={th.beam} stopOpacity="0.6" />
-                  <stop offset="1" stopColor={th.beam} stopOpacity="0.12" />
-                </linearGradient>
-              </defs>
-              <polygon points={`${eye[0]},${eye[1]} ${f.x0},${y} ${f.x1},${y}`} fill="url(#eye-beam)" />
-              <circle cx={eye[0]} cy={eye[1]} r={5 * sc} fill={th.beam} opacity="0.5" />
+            <g>
+              {tail < 1 && (
+                <g strokeLinecap="round">
+                  <line x1={h0[0]} y1={h0[1]} x2={h1[0]} y2={h1[1]} stroke={th.beam} strokeWidth="6" opacity="0.25" />
+                  <line x1={h0[0]} y1={h0[1]} x2={h1[0]} y2={h1[1]} stroke={th.beam} strokeWidth="2.4" />
+                  <line x1={h0[0]} y1={h0[1]} x2={h1[0]} y2={h1[1]} stroke="#fff" strokeWidth="0.9" />
+                  {head < 1 && <circle cx={h1[0]} cy={h1[1]} r="2.6" fill="#fff" />}
+                </g>
+              )}
+              {head > 0 && head < 1 && <circle cx={eye[0]} cy={eye[1]} r={4 * sc} fill={th.beam} opacity="0.7" />}
+              {impact > 0 && impact < 1 && (
+                <g opacity={1 - impact}>
+                  <circle cx={hit[0]} cy={hit[1]} r={3 + 14 * impact} fill="none" stroke={th.beam} strokeWidth="2" />
+                  <circle cx={hit[0]} cy={hit[1]} r={4 * (1 - impact) + 1} fill="#fff" />
+                  <line x1={hit[0] - 22 * impact} x2={hit[0] + 22 * impact} y1={hit[1]} y2={hit[1]} stroke={th.beam} strokeWidth="2" />
+                </g>
+              )}
             </g>
           );
         })()}
@@ -577,6 +592,6 @@ function FutureChase({ theme, runner }) {
 
 export const NeonChase = () => <FutureChase theme="neon" />;
 /** The landing scene in Akin's colours; `runner` picks the character design (a, b or c). */
-export const BrandChase = ({ runner = 'a' }) => <FutureChase theme="brand" runner={runner} />;
+export const BrandChase = ({ runner = 'sil' }) => <FutureChase theme="brand" runner={runner} />;
 export const HoloChase = () => <FutureChase theme="holo" />;
 export const CyberChase = () => <FutureChase theme="cyber" />;

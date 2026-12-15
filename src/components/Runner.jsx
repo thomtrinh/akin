@@ -69,9 +69,10 @@ function taper(a, b, wa, wb, half = 0) {
 }
 
 /** Editorial: tailored and shaded, like a magazine illustration. */
-function Editorial({ P, B, c, look }) {
+function Editorial({ P, B, c, look, mono = false }) {
   const { hipY, shY, sw, headY, headR } = B;
   const skin = c.skin ?? '#e0a27c';
+  const shoe = mono ? c.suit : '#f4f1ee', sole = mono ? c.suit : '#c9c2ba';
   const head = [P.sway * 0.4 + look * 2.5, -headY];
   const leg = (l) => (
     <g key={l.s}>
@@ -81,9 +82,9 @@ function Editorial({ P, B, c, look }) {
       <polygon points={P2(taper(l.knee, l.foot, 9.5, 7, -l.s))} fill="#000" opacity="0.18" />
       <circle cx={l.knee[0]} cy={l.knee[1]} r="4.8" fill={c.pants} />
       {l.lift > 0.25 ? (
-        <g><ellipse cx={l.foot[0]} cy={l.foot[1] - 1} rx="5.5" ry="6.5" fill="#f4f1ee" /><ellipse cx={l.foot[0]} cy={l.foot[1] + 1.5} rx="5" ry="3" fill="#c9c2ba" /></g>
+        <g><ellipse cx={l.foot[0]} cy={l.foot[1] - 1} rx="5.5" ry="6.5" fill={shoe} /><ellipse cx={l.foot[0]} cy={l.foot[1] + 1.5} rx="5" ry="3" fill={sole} /></g>
       ) : (
-        <g><path d={`M${l.foot[0] - 6} ${l.foot[1] - 1} q6 -7 12 0 v2 h-12 z`} fill="#f4f1ee" /><rect x={l.foot[0] - 6} y={l.foot[1]} width="12" height="2.2" rx="1" fill="#c9c2ba" /></g>
+        <g><path d={`M${l.foot[0] - 6} ${l.foot[1] - 1} q6 -7 12 0 v2 h-12 z`} fill={shoe} /><rect x={l.foot[0] - 6} y={l.foot[1]} width="12" height="2.2" rx="1" fill={sole} /></g>
       )}
     </g>
   );
@@ -93,7 +94,7 @@ function Editorial({ P, B, c, look }) {
       <polygon points={P2(taper(a.el, a.ha, 7.5, 6.5))} fill={c.suit} />
       <polygon points={P2(taper(a.sh, a.el, 9, 7.5, -a.s))} fill="#000" opacity="0.15" />
       <circle cx={a.el[0]} cy={a.el[1]} r="3.8" fill={c.suit} />
-      <circle cx={lerp(a.el[0], a.ha[0], 0.88)} cy={lerp(a.el[1], a.ha[1], 0.88)} r="3.4" fill="#fff" />
+      <circle cx={lerp(a.el[0], a.ha[0], 0.88)} cy={lerp(a.el[1], a.ha[1], 0.88)} r="3.4" fill={mono ? c.suit : '#fff'} />
       <circle cx={a.ha[0]} cy={a.ha[1]} r="3.6" fill={skin} />
     </g>
   );
@@ -115,18 +116,18 @@ function Editorial({ P, B, c, look }) {
         <path d={`M${-sw - 3} ${-shY + 5} Q${-sw} ${-shY - 3} -4 ${-shY - 2} L4 ${-shY - 2} Q${sw} ${-shY - 3} ${sw + 3} ${-shY + 5} L12 ${-hipY - 10} Q15 ${-hipY} 14 ${-hipY + 8} Q0 ${-hipY + 11} -14 ${-hipY + 8} Q-15 ${-hipY} -12 ${-hipY - 10} Z`} fill="url(#ed-suit)" />
         <path d={`M0 ${-shY + 2} V${-hipY + 9}`} stroke={c.suitD} strokeWidth="1.3" />
         <path d={`M-12 ${-hipY - 9} Q0 ${-hipY - 5} 12 ${-hipY - 9}`} fill="none" stroke={c.suitD} strokeWidth="1.2" opacity="0.7" />
-        <path d={`M-6 ${-shY - 1} Q0 ${-shY + 3} 6 ${-shY - 1}`} fill="none" stroke="#fff" strokeWidth="2.2" />
+        {!mono && <path d={`M-6 ${-shY - 1} Q0 ${-shY + 3} 6 ${-shY - 1}`} fill="none" stroke="#fff" strokeWidth="2.2" />}
       </g>
       <rect x={head[0] - 3.5} y={-shY - 9} width="7" height="9" fill={skin} />
       <ellipse cx={head[0] - headR + 0.5} cy={head[1] + 2} rx="2.6" ry="3.2" fill={skin} />
       <ellipse cx={head[0] + headR - 0.5} cy={head[1] + 2} rx="2.6" ry="3.2" fill={skin} />
-      <circle cx={head[0]} cy={head[1]} r={headR} fill="url(#ed-hair)" />
-      {[-6, -2, 2, 6].map((dx) => (
+      <circle cx={head[0]} cy={head[1]} r={headR} fill={mono ? c.hair : 'url(#ed-hair)'} />
+      {!mono && [-6, -2, 2, 6].map((dx) => (
         <path key={dx} d={`M${head[0] + dx * 0.4} ${head[1] - headR + 1} Q${head[0] + dx} ${head[1]} ${head[0] + dx * 0.5} ${head[1] + headR - 3}`} fill="none" stroke="#7a5238" strokeWidth="0.9" opacity="0.6" />
       ))}
       <g transform={`rotate(${P.tail.toFixed(1)} ${head[0]} ${head[1] - 3})`}>
-        <path d={`M${head[0] - 4.5} ${head[1] - 3} C${head[0] - 9} ${head[1] + 10} ${head[0] - 3} ${head[1] + 22} ${head[0] + 1} ${head[1] + 30} C${head[0] + 6} ${head[1] + 20} ${head[0] + 7} ${head[1] + 8} ${head[0] + 4.5} ${head[1] - 3} Z`} fill="url(#ed-hair)" />
-        <path d={`M${head[0]} ${head[1]} Q${head[0] - 2} ${head[1] + 14} ${head[0] + 1} ${head[1] + 26}`} fill="none" stroke="#7a5238" strokeWidth="0.9" opacity="0.7" />
+        <path d={`M${head[0] - 4.5} ${head[1] - 3} C${head[0] - 9} ${head[1] + 10} ${head[0] - 3} ${head[1] + 22} ${head[0] + 1} ${head[1] + 30} C${head[0] + 6} ${head[1] + 20} ${head[0] + 7} ${head[1] + 8} ${head[0] + 4.5} ${head[1] - 3} Z`} fill={mono ? c.hair : 'url(#ed-hair)'} />
+        {!mono && <path d={`M${head[0]} ${head[1]} Q${head[0] - 2} ${head[1] + 14} ${head[0] + 1} ${head[1] + 26}`} fill="none" stroke="#7a5238" strokeWidth="0.9" opacity="0.7" />}
         <rect x={head[0] - 4.5} y={head[1] - 3.5} width="9" height="3.5" rx="1.5" fill={c.suit} />
       </g>
       {front.map(arm)}
@@ -202,9 +203,9 @@ export default function Runner({ t, scan = 0, look = 0, variant = 'a', c }) {
   if (variant === 'ed') return <g transform={`translate(0 ${P.bob.toFixed(2)})`}><Editorial P={P} B={B} c={c} look={look} /></g>;
   if (variant === 'poly') return <g transform={`translate(0 ${P.bob.toFixed(2)})`}><LowPoly P={P} B={B} c={c} look={look} /></g>;
   if (variant === 'sil') {
-    // Dark silhouette: the Pro figure in one charcoal, outlined by the scene's light rim.
+    // Dark silhouette: the tailored figure in one charcoal, outlined by the scene's light rim.
     const ink = '#2b2628';
-    return <Runner t={t} scan={scan} look={look} variant="a" c={{ ...c, suit: ink, suitD: ink, pants: ink, hair: ink, skin: ink, sole: ink, shoe: ink }} />;
+    return <g transform={`translate(0 ${P.bob.toFixed(2)})`}><Editorial P={P} B={B} look={look} mono c={{ ...c, suit: ink, suitD: ink, pants: ink, hair: ink, skin: ink }} /></g>;
   }
   const { hipY, shY, sw, headY, headR } = B;
   const skin = c.skin ?? '#e0a27c';
