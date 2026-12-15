@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import SearchBar from './SearchBar.jsx';
 import { ChaseScene, IsoScene, SideScene } from './LandingScenes.jsx';
-import { CyberChase, HoloChase, NeonChase } from './LandingFuture.jsx';
+import { BrandChase, CyberChase, HoloChase, NeonChase } from './LandingFuture.jsx';
 import { isLive } from '../data/provider.js';
 import { sampleProperties } from '../data/sampleProperties.js';
 import { moneyShort } from '../lib/format.js';
@@ -131,12 +131,16 @@ function Radar() {
 }
 
 /** The landing page: the pitch and search, beside a radar that finds sales around your home. */
-// The landing scene: a realtor running down a synthwave street, scanning houses for their sold prices.
-// Earlier prototypes stay reachable for comparison: /#radar, /#side, /#chase, /#iso, /#holo, /#cyber.
-const SCENES = { radar: Radar, side: SideScene, chase: ChaseScene, iso: IsoScene, neon: NeonChase, holo: HoloChase, cyber: CyberChase };
+// The landing scene: a realtor running down the street in Akin's colours, scanning houses for their
+// sold prices. Runner designs under review: /#runner-a (default), /#runner-b, /#runner-c.
+// Earlier prototypes stay reachable for comparison: /#radar, /#side, /#chase, /#iso, /#neon, /#holo, /#cyber.
+const SCENES = {
+  radar: Radar, side: SideScene, chase: ChaseScene, iso: IsoScene, neon: NeonChase, holo: HoloChase, cyber: CyberChase,
+  'runner-b': () => <BrandChase runner="b" />, 'runner-c': () => <BrandChase runner="c" />,
+};
 
 function BlocksLanding({ onOpen, hash }) {
-  const Scene = SCENES[hash] ?? NeonChase;
+  const Scene = SCENES[hash] ?? BrandChase;
   return (
     <main className="landing">
       <section className="landing__pitch">
