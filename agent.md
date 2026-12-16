@@ -1,7 +1,9 @@
-# Akin: handoff for a new session
+# Akin development guide
 
-Start here. Read this file, then `README.md`. Everything described is on `main` (last landing
-commit `356a77a`) unless noted.
+The shared guide for the user and the coding agent: the user's preferences, the project's state,
+and every infrastructure problem already solved. Read it at the start of every session in this
+repo, then `README.md`. Keep it current: when something here changes, update this file.
+Everything described is on `main` (last landing commit `ed43949`) unless noted.
 
 ## 1. Where things stand
 
@@ -14,6 +16,11 @@ commit `356a77a`) unless noted.
 
 ## 2. Working rules (from the user)
 
+- **Contributors: the ONLY contributor shown in git and on GitHub is the user's `thomtrinh`
+  account.** Not Claude, not `TTrinh-ASPG` / `thomas.trinh@aspg.com`, nobody else. This repo's
+  local git config sets the identity below; check `git config user.email` before every commit.
+  If a commit goes out with any other author, committer or trailer, amend it and (after asking)
+  force-push with `--force-with-lease`.
 - **Commits:** author and committer are `thomtrinh <37763330+thomtrinh@users.noreply.github.com>`.
   **No `Co-Authored-By`, `Claude-Session` or other AI trailers**, anywhere, on any branch. The
   history was rewritten once to remove them; don't reintroduce them.
@@ -26,11 +33,19 @@ commit `356a77a`) unless noted.
   preamble, recap or closing pleasantries; matter-of-fact about errors.
 - **Propose before implementing** when the user asks for options (names, titles, designs).
 - **Privacy:** never put the user's personal details in requests to outside services.
+- **Keep this handbook current, without being asked:** whenever an infrastructure problem (git,
+  GitHub, credentials, Cloudflare, build, deploy, local tooling) comes up and gets solved, add it
+  to section 7 (symptom, cause, fix) and push the update with the work. Also record new user
+  preferences in this section.
 
 ## 3. Project basics
 
 - React 18 + Vite 5 front end; Cloudflare Pages + Pages Functions API (`functions/api/*`,
-  shared code in `server/data.js`). Deploys from `main` automatically.
+  shared code in `server/data.js`).
+- **Deploys:** the Cloudflare Pages project `akin` is connected to GitHub and builds **every push
+  to `main`** automatically; production is **https://akin-1d2.pages.dev** (behind the site
+  password). Pushing to `main` is the deploy: don't run `npm run deploy`. Each push gets a
+  "Cloudflare Pages" check on its commit with a preview URL (see section 7 for how to read it).
 - `functions/_middleware.js`: the whole site sits behind one shared password (to be replaced by
   real sign-in later).
 - `src/data/provider.js` is the only data entry point for components.
@@ -57,12 +72,23 @@ Files: `src/components/LandingSuburb.jsx` (component), `suburbArt.jsx` (all draw
   with only the top corners fading.
 - **Houses:** 8, traditional gable roofs (main block and garage, ridge along the street), only
   oak-colored wood and darker stains (`WOOD` table: oak → espresso). No light/beige woods, no
-  house shadows, no fade as houses approach (they fade in only far away).
-- **Scan:** a red line sweeps each house top to bottom, then a price tag pops in: Akin red
-  (`#d42a3c`), price only, centred above the roof ridge, held inside the picture.
+  house shadows, no fade as houses approach (they fade in only far away). Each house stays on
+  screen until the camera has passed it and slides out the side; a lot moves to the far end only
+  once its fence is out of the picture (`PASSED = -7`).
+- **Performance:** parts of a passing house that are out of the picture are skipped (`show` in
+  `House`) and fences are cut at the bottom edge, so adding the passing houses lowered the work
+  per frame. Any change must not add drawing work; measure before and after.
+- **Scan:** clearly visible: a red line with a glow sweeps the house top to bottom, leaving a
+  strong red tint, and the house is outlined in red. Then a price tag pops in: Akin red
+  (`#d42a3c`), price only, centred above the roof ridge.
+- **Price tags:** once a tag appears it stays until its house leaves the picture. It is held below
+  the top edge and leaves by the side along with its house.
 - **Removed on request:** the runner and the laser (too video-game-like).
-- **Size:** `.scene--stack` is `min(80%, 700px)`; tags are scaled (`TAG_SIZE`) to keep their
-  on-screen size. **Hidden on phones** (≤700 px): `useIsPhone()` in `Landing.jsx` doesn't mount it.
+- **Size and layout:** beside the pitch (screens over 900 px) the picture fills its column. The
+  columns are `minmax(0, 1fr) minmax(0, 1.15fr)` in `.landing` (`src/App.css`), the content is at
+  most 1360 px wide and centred. The search side must stay the first thing seen: the user found a
+  larger picture took over the page, and a narrower gap looked awkward. Elsewhere `.scene--stack`
+  is `min(80%, 700px)`; tags are scaled (`TAG_SIZE`) to keep their on-screen size. **Hidden on phones** (≤700 px): `useIsPhone()` in `Landing.jsx` doesn't mount it.
 - **Headline:** "See how homes / *akin* to yours / are priced." ("akin" in red); subheading
   "Competitive pricing for agents, brokers, and realtors."
 - Old prototype scenes (radar, side, iso, neon, runner-*, blend-*) stay in the code by the user's
@@ -127,3 +153,22 @@ their local MLS. Needs per-user accounts and a database. Not started.
   a session on the user's PC has normal network access.
 - If you rebuild the preview artifact: `npx vite build --base=./`, then change `"/brand/` to
   `"./brand/` in the built JS and `index.html`.
+
+## 7. Solved infrastructure issues
+
+Add to this list whenever one is solved: symptom, cause, fix.
+
+- **Claude and a second account showed up as GitHub contributors** (2026-12-15).
+  Cause: commits authored with the PC's global git identity (`TTrinh-ASPG <thomas.trinh@aspg.com>`)
+  and carrying a `Co-Authored-By: Claude` trailer. Fix: this repo's local git config sets
+  `user.name thomtrinh` and `user.email 37763330+thomtrinh@users.noreply.github.com`; the commit
+  was amended and force-pushed with `--force-with-lease`. GitHub's Contributors list can take up
+  to a day to refresh after history changes.
+- **Every push asked which GitHub account to use** (2026-12-15). Cause: Git Credential Manager has
+  several GitHub accounts saved. Fix: `git config --local credential.https://github.com.username
+  thomtrinh` (local to this clone; a fresh clone needs it again).
+- **Checking a deploy** (2026-12-15). `gh` isn't installed on the user's PC and wrangler isn't logged
+  in, so neither can be used. Read the deploy result from GitHub's public API instead:
+  `curl -s https://api.github.com/repos/thomtrinh/akin/commits/<sha>/check-runs`: the "Cloudflare
+  Pages" run gives the conclusion and the preview URL. `akin.pages.dev` is someone else's site,
+  not ours.
