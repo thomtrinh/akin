@@ -2,3 +2,16 @@
 # In production set both with: npx wrangler pages secret put <NAME> --project-name akin
 RENTCAST_API_KEY=
 DEMO_PASSWORD=
+
+# Property data source: rentcast (default) or mls. See server/sources/index.js.
+DATA_PROVIDER=
+# For DATA_PROVIDER=mls (server/sources/reso.js):
+MLS_PLATFORM=bridge
+# The MLS's dataset id on the platform; Bridge's test data: test, test_sd, test_sf
+MLS_DATASET=
+# PropertyType values used as comps; "any" for the test datasets
+MLS_PROPERTY_TYPES=Residential
+# Name shown as the data source
+MLS_NAME=
+# Bridge: the application's server token (Bridge, API Access)
+BRIDGE_SERVER_TOKEN=

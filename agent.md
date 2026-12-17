@@ -50,7 +50,11 @@ Everything described is on `main` (last landing commit `ed43949`) unless noted.
   real sign-in later).
 - `src/data/provider.js` is the only data entry point for components.
   `VITE_DATA_SOURCE=sample` (current, set in `.env.production`) uses `src/data/sampleProperties.js`;
-  `live` calls `/api/*`, which today is wired to RentCast (key not set, not in use).
+  `live` calls `/api/*`. On the server, `DATA_PROVIDER` picks the source: `rentcast` (default; key
+  not set, not in use) or `mls` (RESO Web API, Bridge first). Layout and how to add an MLS: README
+  "Code map" and "Adding an MLS". **Design rule (user):** new MLS APIs must plug in as settings or one
+  small platform file in `server/sources/platforms/`; keep RESO logic shared in `reso.js`.
+- Tests: `npm test` (Node's built-in runner, files in `test/`, no network).
 - Run locally: `npm install`, then `npx vite` (port 5173).
 
 ## 4. Landing page (what the user chose, so don't undo it)
@@ -139,17 +143,21 @@ considered and set aside for now.
 3. **Wait for MLS approval** (days to weeks).
 4. **Done:** the Bridge application and its **server token** already exist. In production it goes
    in as a Cloudflare Pages secret, never pasted into chat or committed.
-5. **Build the provider** (about 1–2 days): add a Bridge/RESO source in `server/data.js` next to
-   RentCast, mapping RESO fields to the app's property format (`toProperty`):
-   - Endpoint shape (confirm the dataset id in Bridge):
-     `https://api.bridgedataoutput.com/api/v2/OData/<dataset>/Property` with the server token.
-   - Subject: `Property` filtered by address. Comps: `StandardStatus eq 'Closed'`, `CloseDate`
-     in the last 12 months, inside a lat/long box trimmed to the radius. Active listings:
-     `StandardStatus eq 'Active'`. Photos: `Media`.
-   - Useful RESO fields: `ListingKey`, `UnparsedAddress`, `ClosePrice`, `ListPrice`, `CloseDate`,
-     `LivingArea`, `BedroomsTotal`, `BathroomsTotalInteger`, `YearBuilt`, `LotSizeSquareFeet`,
-     `Latitude`, `Longitude`, `StandardStatus`.
-   - Then set `VITE_DATA_SOURCE=live` for production.
+5. **Built 2026-12-16** (branch `claude/bridge-source`): `server/sources/reso.js` +
+   `platforms/bridge.js`, tested on Bridge's `test_sd` through the real API routes and pages.
+   - Subject: newest MLS listing at that address (by house number + ZIP, street names compared
+     loosely), with its last sale; a house never listed is placed on the map with Photon.
+   - Comps: sold in the last 12 months or for sale now (Active, Pending, Active Under Contract),
+     inside a lat/long box; the box widens from 1 mi until it holds the nearest `limit` homes, or
+     narrows when an area has over 1,000. Only `PropertyType eq 'Residential'` by default
+     (keeps rentals and land out); set `MLS_PROPERTY_TYPES=any` for the test datasets.
+   - Bridge specifics found: max `$top` is 200 (pages via `@odata.nextLink`); photos come inside
+     each listing when `Media` is in `$select` (`$expand=Media` is refused); `geo.distance` returns
+     nothing, so use lat/long boxes; the test datasets hold only Active listings in made-up places,
+     and their photo URLs return 403, so the page shows "No photos found" there.
+   - **To go live once NABOR approves:** set Cloudflare Pages variables `DATA_PROVIDER=mls`,
+     `MLS_DATASET=<NABOR dataset id from Bridge>`, `MLS_NAME=SWFLA MLS`, secret
+     `BRIDGE_SERVER_TOKEN` (regenerated), then `VITE_DATA_SOURCE=live` in `.env.production`.
 6. If the license requires replication, add a nightly sync job and a database (Cloudflare D1)
    first.
 
@@ -189,3 +197,11 @@ Add to this list whenever one is solved: symptom, cause, fix.
   `curl -s https://api.github.com/repos/thomtrinh/akin/commits/<sha>/check-runs`: the "Cloudflare
   Pages" run gives the conclusion and the preview URL. `akin.pages.dev` is someone else's site,
   not ours.
+- **`node --test test/` fails on Windows** with "Cannot find module ...\test" (2026-12-16). Node
+  reads the folder as a script. Fix: pass a glob, `node --test "test/*.test.js"`; that's `npm test`.
+- **Checking the signed-in pages locally** (2026-12-16). Run `VITE_DATA_SOURCE=live npx vite build`,
+  then `npx wrangler pages dev dist --port 8788 --binding DATA_PROVIDER=mls MLS_DATASET=test_sd
+  MLS_PROPERTY_TYPES=any DEMO_PASSWORD=<any local password>` (it reads `BRIDGE_SERVER_TOKEN` from
+  `.dev.vars`). Sign in with curl (`POST /__auth/login`, field `password`) to call `/api/*`. Headless
+  Chrome can't submit the form: set the `comps_session` cookie through the DevTools protocol
+  (`--remote-debugging-port`, `Network.setCookie`) before opening the page.

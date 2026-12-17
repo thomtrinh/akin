@@ -9,6 +9,7 @@ Real estate comps prototype, currently running on sample data. React + Vite fron
 | Address autocomplete | [Photon](https://photon.komoot.io) (OpenStreetMap), no key | Free, fair use |
 | Property details, recorded sales (last 12 months) | RentCast `/properties` (public records) | Not in use. Needs a card on file; 50 requests/month, then $0.20 each |
 | Active listings | RentCast `/listings/sale` | Same quota |
+| MLS listings, sales, photos | An MLS feed over the RESO Web API; first: SWFLA MLS through Bridge Interactive | Built, waiting for NABOR's approval; tested on Bridge's test data |
 
 A new address costs 3 RentCast requests (subject, sales, listings). Repeat lookups and radius
 changes are served from the Cloudflare edge cache. Comps are always fetched at 2 mi and trimmed.
@@ -46,4 +47,25 @@ Not started. Live data from a single MLS feed comes first.
 
 - `src/data/provider.js`: the only data entry point for components (sample or live).
 - `functions/api/{search,property,comps}.js`: API routes.
-- `server/data.js`: Photon and RentCast calls, caching, mapping to the app's property format.
+- `server/data.js`: what the routes call. Picks the data source and ranks comps the same way for
+  every source (one entry per house, subject left out, closest first).
+- `server/sources/`: the data sources, chosen with `DATA_PROVIDER`:
+  - `rentcast.js`: RentCast public records and listings (`DATA_PROVIDER=rentcast`, the default).
+  - `reso.js`: any MLS on the RESO Web API (`DATA_PROVIDER=mls`): field mapping, address lookup,
+    and a comps search that widens or narrows around the house until it has the nearest homes.
+  - `platforms/bridge.js`: Bridge Interactive's address, sign-in and page size.
+- `server/geocode.js`: Photon address suggestions and coordinates. `server/http.js`: errors,
+  JSON responses, edge cache. `server/address.js`, `server/geo.js`: addresses and distances.
+- `test/`: `npm test` (Node's built-in test runner, no network).
+
+## Adding an MLS
+
+- **Another MLS on Bridge:** settings only. Set `MLS_DATASET` to its dataset id (Bridge lists it
+  once access is approved) and `MLS_NAME`; the same `BRIDGE_SERVER_TOKEN` works.
+- **An MLS on another platform** (e.g. Trestle, MLS Grid, Spark): add a file like
+  `server/sources/platforms/bridge.js` with its service address, sign-in header, page size and
+  how it returns photos, register it in `server/sources/index.js`, then set `MLS_PLATFORM`.
+  Field mapping and the comps search are shared, because every platform speaks RESO.
+
+Settings are listed in `.dev.vars.example`. Locally they go in `.dev.vars`; in production they are
+Cloudflare Pages variables, with tokens as secrets.
