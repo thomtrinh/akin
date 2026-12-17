@@ -11,7 +11,7 @@ Everything described is on `main` (last landing commit `ed43949`) unless noted.
 |---|---|
 | Landing page | Done and live on `main`. Suburb street animation, see section 4. |
 | Results page | Works on sample data. Area metrics row: Avg. price / sq ft works; Match quality and Market value show "Coming soon". |
-| Live data | **In progress.** The designated broker has signed in to **Bridge** from the NABOR member portal. The SWFLA MLS data feed has not been requested yet. See section 5. |
+| Live data | **Waiting on NABOR.** Bridge API keys work but reach only Bridge's test datasets. Data access to "Naples Area Board of REALTORS®" was requested in Bridge on 2026-12-16; the broker must sign the license agreement once it arrives. See section 5. |
 | Tab title | `Akin` (final for now). |
 
 ## 2. Working rules (from the user)
@@ -108,20 +108,37 @@ considered and set aside for now.
   a BRIDGE tile; only the office's **designated broker** can sign in first (an agent's login gets
   "Your broker must sign in before we can create your account").
 - The broker has now signed in to Bridge.
+- **Bridge application "Akin" exists** (user's login, An Trinh). Under API Access it has a client
+  ID, client secret, server token and browser token. Only the **server token** is used, kept in
+  `.dev.vars` as `BRIDGE_SERVER_TOKEN` locally (git-ignored) and as a Cloudflare Pages secret later.
+- **Tested 2026-12-16:** the server token works (`Authorization: Bearer <token>`), but
+  `GET https://api.bridgedataoutput.com/api/v2/OData/DataSystem` lists only Bridge's test datasets:
+  `test`, `test_sd` (San Diego), `test_sf` (San Francisco), each with Property, Member, Office,
+  OpenHouse, Media and Lookup. Build and test the provider against these until NABOR approves.
+- **Requested 2026-12-16:** in Bridge, Data Access → Request Data Access → "Naples Area Board of
+  REALTORS®" → Apply, with the user's MLS member ID. Applying sends a request only; the feed type,
+  fees and terms come in the license agreement, which the broker of record signs. Status shows
+  under Data Access / Agreements.
+- **Fee reference (not ours):** CCOR in Bonita Springs, which also licenses SWFLAMLS through Bridge,
+  publishes IDX fees of $300 setup plus $144/quarter for 1–2 agents, up to $1,208/quarter for 11+
+  (coconutcoastrealtors.org/idx-info). It lists no Broker Back Office price. NABOR's own terms are
+  still unknown.
+- **To do:** the server token was printed into a chat once by mistake; regenerate it in Bridge
+  (API Access) and update `.dev.vars` before going live.
 - Florida discloses sale prices, so sold data isn't restricted by state law.
 - Fees are not confirmed. Vendor sites quote about $15–25/month for basic IDX; the back-office
   license may cost more.
 
 **Next steps (in order):**
-1. **Broker, in Bridge:** request the **SWFLA MLS** dataset, feed type **Broker Back Office** (not
-   IDX), with **Media (photos)** included. Purpose: internal pricing and comps tool for the
-   brokerage's agents.
+1. **Done 2026-12-16:** access to the NABOR dataset requested in Bridge. Wanted: feed type
+   **Broker Back Office** (not IDX), with **Media (photos)**. Purpose: internal pricing and comps
+   tool for the brokerage's agents.
 2. **Broker:** before accepting, note the fees, and whether the feed may be **queried live** or
    must be **replicated** into our own database. The broker accepts the agreement; the user must
    not accept it for them.
 3. **Wait for MLS approval** (days to weeks).
-4. **Broker:** create an API application in Bridge to get the **server token**. It must reach the
-   app as a server-side secret (Cloudflare Pages secret), never pasted into chat or committed.
+4. **Done:** the Bridge application and its **server token** already exist. In production it goes
+   in as a Cloudflare Pages secret, never pasted into chat or committed.
 5. **Build the provider** (about 1–2 days): add a Bridge/RESO source in `server/data.js` next to
    RentCast, mapping RESO fields to the app's property format (`toProperty`):
    - Endpoint shape (confirm the dataset id in Bridge):
